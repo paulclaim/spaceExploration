@@ -40,6 +40,8 @@ export {
   ROCKET_QUIZZES,
 } from './rocketData';
 
+export const ROCKET_COMPLETION_SPEECH_SOURCE = 'rocket-completion';
+
 export interface RocketExplorerProps {
   passportTarget?: ExplorationTarget | null;
   onBackHome?: () => void;
@@ -658,11 +660,9 @@ export function RocketExplorer({
 
     audioService.playSfx('celebrate');
     audioService.speakZh(
-      '太棒啦！小宇航员已经认识全部八大航天装备，准备去探索太阳系吧！'
+      '太棒啦！小宇航员已经认识全部八大航天装备，准备去探索太阳系吧！',
+      ROCKET_COMPLETION_SPEECH_SOURCE
     );
-    setGuidePhase('stages');
-    setStageGuideIndex(0);
-    setEquipActivities({});
     return 'finished';
   }, [
     currentQuizIndex,

@@ -14,6 +14,7 @@ import { SpacePassportDialog } from './components/SpacePassportDialog';
 import { SpaceGuideBar } from './components/SpaceGuideBar';
 import {
   RocketExplorer,
+  ROCKET_COMPLETION_SPEECH_SOURCE,
   ROCKET_EQUIPMENTS,
   ROCKET_STAGE_STEPS,
   ROCKET_QUIZZES,
@@ -74,6 +75,7 @@ export function App(): React.JSX.Element {
   const [passportTarget, setPassportTarget] = useState<ExplorationTarget | null>(null);
   const [passportOpen, setPassportOpen] = useState(false);
   const [autoPlay, setAutoPlay] = useState(false);
+  const [waitingForRocketSpeech, setWaitingForRocketSpeech] = useState(false);
   const [guideInfo, setGuideInfo] = useState<GuideStepInfo>(INITIAL_GUIDE_INFO);
   const [stepEpoch, setStepEpoch] = useState(0);
 
@@ -122,6 +124,7 @@ export function App(): React.JSX.Element {
         return;
       }
 
+      setWaitingForRocketSpeech(false);
       if (!options?.preserveAutoPlay) {
         setAutoPlay(false);
       }
@@ -161,7 +164,7 @@ export function App(): React.JSX.Element {
 
   const executeGuidedStep = useCallback((): void => {
     const handle = activeGuideRef.current;
-    if (!handle) return;
+    if (!handle || waitingForRocketSpeech) return;
 
     stepStartedAtRef.current = Date.now();
     minStayMsRef.current = 2800;
@@ -170,7 +173,7 @@ export function App(): React.JSX.Element {
     const status = handle.triggerGuidedStep();
     if (status === 'finished') {
       if (activeProject === 'rocket') {
-        navigateTo('solar', { preserveAutoPlay: true });
+        setWaitingForRocketSpeech(true);
         return;
       }
       if (activeProject === 'solar') {
@@ -182,7 +185,19 @@ export function App(): React.JSX.Element {
         setPassportOpen(true);
       }
     }
-  }, [activeProject, navigateTo]);
+  }, [activeProject, navigateTo, waitingForRocketSpeech]);
+
+  // 结束播报播放完毕或语音不可用时再切舱，避免导航清理中断播报。
+  useEffect(() => {
+    if (!waitingForRocketSpeech) return;
+    if (audioState.speaking) {
+      if (audioState.source !== ROCKET_COMPLETION_SPEECH_SOURCE) {
+        setWaitingForRocketSpeech(false);
+      }
+      return;
+    }
+    navigateTo('solar', { preserveAutoPlay: true });
+  }, [audioState.speaking, audioState.source, navigateTo, waitingForRocketSpeech]);
 
   // 固定栏在窄屏会换行，按实际高度给引导目标和页面底部留出空间。
   useEffect(() => {
@@ -247,7 +262,7 @@ export function App(): React.JSX.Element {
 
   // 等语音结束再推进，问答模式留在当前题等待作答。
   useEffect(() => {
-    if (!autoPlay || passportOpen || audioState.speaking || guideInfo.awaitingAnswer) return;
+    if (!autoPlay || passportOpen || waitingForRocketSpeech || audioState.speaking || guideInfo.awaitingAnswer) return;
 
     const elapsed = Date.now() - stepStartedAtRef.current;
     const waitMs = Math.max(1000, minStayMsRef.current - elapsed);
@@ -261,6 +276,7 @@ export function App(): React.JSX.Element {
     passportOpen,
     activeProject,
     stepEpoch,
+    waitingForRocketSpeech,
     audioState.speaking,
     guideInfo.awaitingAnswer,
     executeGuidedStep,
@@ -281,6 +297,7 @@ export function App(): React.JSX.Element {
   const handleToggleAutoPlay = (): void => {
     if (autoPlay) {
       setAutoPlay(false);
+      setWaitingForRocketSpeech(false);
       audioService.stopSpeech();
       audioService.playSfx('tap');
       return;
@@ -303,6 +320,7 @@ export function App(): React.JSX.Element {
 
   const handleOpenPassport = (): void => {
     setAutoPlay(false);
+    setWaitingForRocketSpeech(false);
     audioService.stopSpeech();
     audioService.playSfx('select');
     setPassportOpen(true);
@@ -450,8 +468,9 @@ export function App(): React.JSX.Element {
       <SpaceGuideBar
         ref={guideBarRef}
         progressText={guideInfo.progressText}
-        stepLabelZh={guideInfo.stepLabelZh}
+        stepLabelZh={waitingForRocketSpeech ? '正在播放火箭舱结束播报' : guideInfo.stepLabelZh}
         autoPlay={autoPlay}
+        nextStepDisabled={waitingForRocketSpeech}
         onNextStep={executeGuidedStep}
         onToggleAutoPlay={handleToggleAutoPlay}
       />

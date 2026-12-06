@@ -3,6 +3,7 @@ export interface SpaceGuideBarProps {
   progressText: string;
   stepLabelZh: string;
   autoPlay: boolean;
+  nextStepDisabled?: boolean;
   onNextStep: () => void;
   onToggleAutoPlay: () => void;
 }
@@ -12,6 +13,7 @@ export function SpaceGuideBar({
   progressText,
   stepLabelZh,
   autoPlay,
+  nextStepDisabled,
   onNextStep,
   onToggleAutoPlay,
 }: SpaceGuideBarProps): React.JSX.Element {
@@ -32,6 +34,7 @@ export function SpaceGuideBar({
           <button
             type="button"
             className="space-guide-next-btn"
+            disabled={nextStepDisabled}
             onClick={onNextStep}
             aria-label={`下一步：${stepLabelZh}，也可按空格键 Space`}
           >
