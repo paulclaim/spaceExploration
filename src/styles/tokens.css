@@ -29,11 +29,27 @@
   --radius-lg: 22px;
   --radius-pill: 9999px;
 
+  --explorer-content-width: 1380px;
+
   /* 标准动效曲线与层次 */
   --ease-out-smooth: cubic-bezier(0.22, 1, 0.36, 1);
   --shadow-panel: 0 18px 48px rgba(3, 8, 22, 0.55);
 
   color-scheme: dark;
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --explorer-content-width: 1920px;
+    --explorer-padding-inline: clamp(24px, 2.5vw, 48px);
+    --explorer-columns: minmax(0, 1fr) clamp(460px, 32vw, 640px);
+  }
+}
+
+@media (min-width: 1440px) and (min-height: 800px) {
+  :root {
+    --explorer-canvas-height: clamp(440px, 59dvh, 720px);
+  }
 }
 
 @media (pointer: coarse) {

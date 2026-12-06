@@ -3,9 +3,9 @@
   flex-direction: column;
   gap: 16px;
   width: 100%;
-  max-width: 1380px;
+  max-width: var(--explorer-content-width);
   margin-inline: auto;
-  padding: 12px 16px 28px;
+  padding: 12px var(--explorer-padding-inline, 16px) 28px;
   box-sizing: border-box;
   color: var(--text-primary);
 }
@@ -96,7 +96,7 @@
 
 @media (min-width: 1024px) {
   .galaxy-workspace {
-    grid-template-columns: minmax(0, 1.32fr) minmax(420px, 1fr);
+    grid-template-columns: var(--explorer-columns, minmax(0, 1.32fr) minmax(420px, 1fr));
     gap: 22px;
   }
 }
@@ -134,7 +134,7 @@
 .galaxy-canvas-stage {
   position: relative;
   width: 100%;
-  height: clamp(320px, 52vh, 560px);
+  height: var(--explorer-canvas-height, clamp(320px, 52vh, 560px));
   min-height: 320px;
   overflow: hidden;
   box-sizing: border-box;

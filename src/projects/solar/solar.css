@@ -1,8 +1,8 @@
 .solar-explorer {
   width: 100%;
-  max-width: 1380px;
+  max-width: var(--explorer-content-width);
   margin-inline: auto;
-  padding: 16px 20px 32px;
+  padding: 16px var(--explorer-padding-inline, 20px) 32px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -73,7 +73,7 @@
 
 .solar-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1.32fr) minmax(320px, 1fr);
+  grid-template-columns: var(--explorer-columns, minmax(0, 1.32fr) minmax(320px, 1fr));
   gap: 20px;
   align-items: start;
 }
@@ -164,7 +164,7 @@
 .solar-canvas-stage {
   position: relative;
   width: 100%;
-  height: clamp(340px, 52vh, 520px);
+  height: var(--explorer-canvas-height, clamp(340px, 52vh, 520px));
   min-height: 320px;
 }
 

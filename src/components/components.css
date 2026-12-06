@@ -32,11 +32,17 @@
 .cockpit-header-inner {
   max-inline-size: 1360px;
   margin-inline: auto;
-  padding: 10px 20px;
+  padding: 10px var(--explorer-padding-inline, 20px);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
+}
+
+@media (min-width: 1440px) {
+  .cockpit-header-inner {
+    max-inline-size: var(--explorer-content-width);
+  }
 }
 
 .cockpit-brand {
