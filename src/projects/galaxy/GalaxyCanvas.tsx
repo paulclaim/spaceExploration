@@ -5,6 +5,7 @@ export interface GalaxyCanvasProps {
   landmarks: GalaxyLandmark[];
   selectedLandmarkId: string;
   activeScaleStep: ScaleStep;
+  scaleSelectionCount: number;
   isPaused: boolean;
   onTogglePause: () => void;
   activeExperimentId: string | null;
@@ -777,6 +778,7 @@ export function GalaxyCanvas({
   landmarks,
   selectedLandmarkId,
   activeScaleStep,
+  scaleSelectionCount,
   isPaused,
   onTogglePause,
   activeExperimentId,
@@ -856,19 +858,6 @@ export function GalaxyCanvas({
     return () => mq.removeEventListener('change', listener);
   }, []);
 
-  // 当尺度阶梯变化时平滑切换镜头聚焦与缩放
-  useEffect(() => {
-    const cam = cameraRef.current;
-    cam.targetZoom = activeScaleStep.cameraZoom;
-    if (activeScaleStep.focusTargetId) {
-      cam.followId = activeScaleStep.focusTargetId;
-    } else {
-      cam.followId = null;
-      cam.targetX = 0;
-      cam.targetY = 0;
-    }
-  }, [activeScaleStep]);
-
   // 当选中地标变化时柔和跟进视角
   useEffect(() => {
     const cam = cameraRef.current;
@@ -879,6 +868,17 @@ export function GalaxyCanvas({
       }
     }
   }, [selectedLandmarkId]);
+
+  // 重新点选同一尺度也要应用预设。尺度和地标同时变化时，以尺度预设为准。
+  useEffect(() => {
+    const cam = cameraRef.current;
+    cam.targetZoom = activeScaleStep.cameraZoom;
+    cam.followId = activeScaleStep.focusTargetId ?? null;
+    if (!cam.followId) {
+      cam.targetX = 0;
+      cam.targetY = 0;
+    }
+  }, [activeScaleStep, scaleSelectionCount]);
 
   // 同步触发实验动画时钟
   useEffect(() => {

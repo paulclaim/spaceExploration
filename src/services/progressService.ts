@@ -19,6 +19,7 @@ export interface ExplorerProgressState {
 type Listener = () => void;
 
 const STORAGE_KEY = 'space-explorer-progress-v1';
+const LOCK_STORE = 'progress-writes';
 
 const createEmptyState = (): ExplorerProgressState => ({
   badges: {},
@@ -52,12 +53,8 @@ function isValidBadgeRecord(value: unknown): value is BadgeRecord {
   );
 }
 
-function loadState(): ExplorerProgressState {
-  const storage = getStorage();
-  if (!storage) return createEmptyState();
-
+function parseState(raw: string | null): ExplorerProgressState {
   try {
-    const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return createEmptyState();
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (!parsed || typeof parsed !== 'object') return createEmptyState();
@@ -97,25 +94,106 @@ function loadState(): ExplorerProgressState {
   }
 }
 
-function persistState(nextState: ExplorerProgressState): void {
-  const storage = getStorage();
-  if (!storage) return;
+function readSnapshot(storage: Storage | null): string | null | undefined {
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+    return storage?.getItem(STORAGE_KEY);
   } catch {
-    // 隐私模式或存储配额不足时静默降级
+    return undefined;
   }
 }
 
-let state: ExplorerProgressState = loadState();
+let persistedSnapshot = readSnapshot(getStorage());
+let state = parseState(persistedSnapshot ?? null);
 const listeners = new Set<Listener>();
+let lockDatabase: Promise<IDBDatabase> | undefined;
 
-function commitState(nextState: ExplorerProgressState): void {
+function publishState(nextState: ExplorerProgressState): void {
+  if (nextState === state) return;
   state = nextState;
-  persistState(state);
   for (const listener of listeners) {
     listener();
   }
+}
+
+function readLatestState(storage: Storage | null): ExplorerProgressState {
+  const snapshot = readSnapshot(storage);
+  if (snapshot === undefined || snapshot === persistedSnapshot) return state;
+  persistedSnapshot = snapshot;
+  return parseState(snapshot);
+}
+
+function withIndexedDbLock(commit: () => void): Promise<void> {
+  lockDatabase ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(`${STORAGE_KEY}-lock`);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore(LOCK_STORE);
+    };
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      database.onversionchange = () => {
+        database.close();
+        lockDatabase = undefined;
+      };
+      resolve(database);
+    };
+  });
+
+  return lockDatabase.then((database) => new Promise<void>((resolve, reject) => {
+    // 无 Web Locks 时，用互斥的 IndexedDB 写事务串行更新原有 localStorage 存档。
+    const transaction = database.transaction(LOCK_STORE, 'readwrite');
+    transaction.onabort = () => reject(transaction.error);
+    transaction.objectStore(LOCK_STORE).get(STORAGE_KEY).onsuccess = () => {
+      try {
+        commit();
+        resolve();
+      } catch (error) {
+        reject(error);
+      }
+    };
+  }));
+}
+
+function updateProgress(update: (current: ExplorerProgressState) => ExplorerProgressState): void {
+  let started = false;
+  const commit = (): void => {
+    started = true;
+    const storage = getStorage();
+    const latest = readLatestState(storage);
+    const next = update(latest);
+    if (storage && next !== latest) {
+      try {
+        const snapshot = JSON.stringify(next);
+        storage.setItem(STORAGE_KEY, snapshot);
+        persistedSnapshot = snapshot;
+      } catch {
+        // 存储不可写时，当前标签页仍可继续记录进度。
+      }
+    }
+    publishState(next);
+  };
+
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!locks && typeof indexedDB === 'undefined') {
+    commit();
+    return;
+  }
+
+  // 同源标签页共用一把锁，串行读取、更新并写入存档。
+  const write = locks ? locks.request(STORAGE_KEY, commit) : withIndexedDbLock(commit);
+  void write.catch((error: unknown) => {
+    if (started) throw error;
+    commit();
+  });
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    const storage = getStorage();
+    if (event.storageArea === storage && (event.key === STORAGE_KEY || event.key === null)) {
+      publishState(readLatestState(storage));
+    }
+  });
 }
 
 export const progressService = {
@@ -131,96 +209,74 @@ export const progressService = {
   },
 
   unlockBadge(input: UnlockBadgeInput): void {
-    const existing = state.badges[input.id];
-    if (
-      existing &&
-      existing.project === input.project &&
-      existing.zh === input.zh &&
-      existing.pinyin === input.pinyin &&
-      existing.en === input.en &&
-      existing.color === input.color
-    ) {
-      return;
-    }
+    updateProgress((current) => {
+      const existing = current.badges[input.id];
+      if (
+        existing &&
+        existing.project === input.project &&
+        existing.zh === input.zh &&
+        existing.pinyin === input.pinyin &&
+        existing.en === input.en &&
+        existing.color === input.color
+      ) {
+        return current;
+      }
 
-    const record: BadgeRecord = existing
-      ? {
-          ...existing,
-          project: input.project,
-          zh: input.zh,
-          pinyin: input.pinyin,
-          en: input.en,
-          color: input.color,
-        }
-      : {
-          id: input.id,
-          project: input.project,
-          zh: input.zh,
-          pinyin: input.pinyin,
-          en: input.en,
-          color: input.color,
-          learnedEnCount: 0,
-          unlockedAt: Date.now(),
-        };
+      const record: BadgeRecord = existing
+        ? { ...existing, ...input }
+        : { ...input, learnedEnCount: 0, unlockedAt: Date.now() };
 
-    commitState({
-      ...state,
-      badges: {
-        ...state.badges,
-        [input.id]: record,
-      },
+      return {
+        ...current,
+        badges: {
+          ...current.badges,
+          [input.id]: record,
+        },
+      };
     });
   },
 
   recordEnglishRead(target: string | UnlockBadgeInput): void {
     const id = typeof target === 'string' ? target : target.id;
-    const existing = state.badges[id];
+    updateProgress((current) => {
+      const existing = current.badges[id];
+      let badges = current.badges;
+      if (existing) {
+        badges = {
+          ...badges,
+          [id]: { ...existing, learnedEnCount: existing.learnedEnCount + 1 },
+        };
+      } else if (typeof target !== 'string') {
+        badges = {
+          ...badges,
+          [id]: { ...target, learnedEnCount: 1, unlockedAt: Date.now() },
+        };
+      }
 
-    let nextBadges = state.badges;
-    if (existing) {
-      nextBadges = {
-        ...state.badges,
-        [id]: {
-          ...existing,
-          learnedEnCount: existing.learnedEnCount + 1,
-        },
+      return {
+        ...current,
+        badges,
+        totalEnglishReads: current.totalEnglishReads + 1,
       };
-    } else if (typeof target !== 'string') {
-      nextBadges = {
-        ...state.badges,
-        [id]: {
-          id: target.id,
-          project: target.project,
-          zh: target.zh,
-          pinyin: target.pinyin,
-          en: target.en,
-          color: target.color,
-          learnedEnCount: 1,
-          unlockedAt: Date.now(),
-        },
-      };
-    }
-
-    commitState({
-      ...state,
-      badges: nextBadges,
-      totalEnglishReads: state.totalEnglishReads + 1,
     });
   },
 
   markQuizCompleted(quizId: string): void {
-    if (!quizId || state.completedQuizzes[quizId]) return;
-    commitState({
-      ...state,
-      completedQuizzes: {
-        ...state.completedQuizzes,
-        [quizId]: true,
-      },
+    if (!quizId) return;
+    updateProgress((current) => {
+      if (current.completedQuizzes[quizId]) return current;
+      return {
+        ...current,
+        completedQuizzes: {
+          ...current.completedQuizzes,
+          [quizId]: true,
+        },
+      };
     });
   },
 
   resetProgress(): void {
-    commitState(createEmptyState());
+    updateProgress(createEmptyState);
   },
 };
 

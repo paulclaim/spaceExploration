@@ -8,8 +8,7 @@ export interface SolarCanvasProps {
   selectedId: string;
   focusNonce: number;
   onSelectBody: (id: string) => void;
-  activeExperimentId: string | null;
-  experimentNonce: number;
+  activeExperiment: SolarBody['experiment'] | null;
   quizFeedback?: { targetId: string; correct: boolean; nonce: number } | null;
   isQuizMode?: boolean;
 }
@@ -166,8 +165,7 @@ export function SolarCanvas({
   selectedId,
   focusNonce,
   onSelectBody,
-  activeExperimentId,
-  experimentNonce,
+  activeExperiment,
   quizFeedback,
   isQuizMode = false,
 }: SolarCanvasProps): React.JSX.Element {
@@ -183,12 +181,12 @@ export function SolarCanvas({
   const [speedMode, setSpeedMode] = useState<OrbitSpeedMode>('normal');
   const [isFollowing, setIsFollowing] = useState<boolean>(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [visibleExperimentHint, setVisibleExperimentHint] = useState<string | null>(null);
 
   const simTimeRef = useRef<number>(0);
   const anglesRef = useRef<Record<string, number>>({ ...INITIAL_ANGLES });
   const cameraRef = useRef({ x: 0, y: 0, zoom: 1 });
   const manualZoomRef = useRef<number>(1);
+  const recenterCameraRef = useRef(false);
   const isFollowingRef = useRef<boolean>(false);
   const selectedIdRef = useRef<string>(selectedId);
   const hoveredIdRef = useRef<string | null>(null);
@@ -299,14 +297,10 @@ export function SolarCanvas({
     }
   }, [computeWorldPositions]);
 
-  // 响应外部点击选星或导览飞船触发镜头跟踪，并清理旧实验提示
-  useEffect(() => {
-    setVisibleExperimentHint(null);
-    experimentStateRef.current.active = false;
-  }, [selectedId]);
-
+  // 响应外部点击选星或导览飞船触发镜头跟踪
   useEffect(() => {
     if (focusNonce > 0) {
+      recenterCameraRef.current = false;
       isFollowingRef.current = true;
       setIsFollowing(true);
     }
@@ -314,18 +308,16 @@ export function SolarCanvas({
 
   // 响应动手小实验触发
   useEffect(() => {
-    if (!activeExperimentId || experimentNonce === 0) return;
+    if (!activeExperiment) {
+      experimentStateRef.current.active = false;
+      return;
+    }
+    const activeExperimentId = activeExperiment.id;
     experimentStateRef.current = {
       id: activeExperimentId,
       elapsed: 0,
       active: true,
     };
-
-    const matchedBody = bodiesRef.current.find((b) => b.experiment.id === activeExperimentId);
-    setVisibleExperimentHint(matchedBody?.experiment.activeHint ?? null);
-    const hideTimer = window.setTimeout(() => {
-      setVisibleExperimentHint(null);
-    }, 5500);
 
     const baseRadius = Math.min(sizeRef.current.width, sizeRef.current.height) * 0.44;
     const worldMap = computeWorldPositions(baseRadius);
@@ -398,10 +390,7 @@ export function SolarCanvas({
       }
     }
 
-    return () => {
-      window.clearTimeout(hideTimer);
-    };
-  }, [activeExperimentId, experimentNonce, computeWorldPositions]);
+  }, [activeExperiment, computeWorldPositions]);
 
   // 响应问答祝贺特效
   useEffect(() => {
@@ -413,6 +402,7 @@ export function SolarCanvas({
     isFollowingRef.current = false;
     setIsFollowing(false);
     manualZoomRef.current = 1;
+    recenterCameraRef.current = true;
   }, []);
 
   const handleZoomStep = useCallback((delta: number) => {
@@ -496,9 +486,14 @@ export function SolarCanvas({
         manualZoomRef.current = cam.zoom;
       } else if (!dragRef.current.dragging) {
         cam.zoom += (manualZoomRef.current - cam.zoom) * lerpFactor;
-        if (Math.abs(manualZoomRef.current - 1) < 0.05) {
+        if (recenterCameraRef.current) {
           cam.x += (0 - cam.x) * lerpFactor;
           cam.y += (0 - cam.y) * lerpFactor;
+          if (Math.hypot(cam.x, cam.y) < 0.1) {
+            cam.x = 0;
+            cam.y = 0;
+            recenterCameraRef.current = false;
+          }
         }
       }
 
@@ -1339,6 +1334,7 @@ export function SolarCanvas({
       d.lastX = e.clientX;
       d.lastY = e.clientY;
       if (d.moved > 5) {
+        recenterCameraRef.current = false;
         isFollowingRef.current = false;
         setIsFollowing(false);
         cameraRef.current.x -= dx / cameraRef.current.zoom;
@@ -1361,8 +1357,6 @@ export function SolarCanvas({
     if (d.moved <= 6) {
       const hit = hitTestBody(e.clientX, e.clientY);
       if (hit) {
-        isFollowingRef.current = true;
-        setIsFollowing(true);
         onSelectBody(hit);
       }
     }
@@ -1455,9 +1449,9 @@ export function SolarCanvas({
           </div>
         )}
 
-        {!isQuizMode && visibleExperimentHint && (
+        {!isQuizMode && activeExperiment && (
           <div className="solar-canvas-overlay-tip is-experiment" role="status">
-            ✨ {visibleExperimentHint}
+            ✨ {activeExperiment.activeHint}
           </div>
         )}
       </div>

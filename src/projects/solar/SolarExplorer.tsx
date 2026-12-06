@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import type { SolarBody } from '../../types/space';
 import { SOLAR_BODIES, SOLAR_QUIZZES } from './solarData';
 import { SolarCanvas } from './SolarCanvas';
 import { SolarLabPanel, PlanetThumbIcon, type SolarPanelTab } from './SolarLabPanel';
@@ -20,8 +21,7 @@ export function SolarExplorer({
   const [selectedId, setSelectedId] = useState<string>('earth');
   const [focusNonce, setFocusNonce] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<SolarPanelTab>('explore');
-  const [experimentNonce, setExperimentNonce] = useState<number>(0);
-  const [experimentHintVisible, setExperimentHintVisible] = useState<boolean>(false);
+  const [activeExperiment, setActiveExperiment] = useState<SolarBody['experiment'] | null>(null);
 
   const [quizIndex, setQuizIndex] = useState<number>(0);
   const [quizStatus, setQuizStatus] = useState<'idle' | 'correct' | 'wrong'>('idle');
@@ -65,8 +65,17 @@ export function SolarExplorer({
     };
   }, []);
 
+  const clearExperiment = useCallback(() => {
+    if (hintTimerRef.current !== null) {
+      window.clearTimeout(hintTimerRef.current);
+      hintTimerRef.current = null;
+    }
+    setActiveExperiment(null);
+  }, []);
+
   const handleAnswerQuiz = useCallback(
     (optionId: string) => {
+      if (quizStatus === 'correct') return;
       const targetBody = SOLAR_BODIES.find((b) => b.id === currentQuiz.targetId);
       const pickedBody = SOLAR_BODIES.find((b) => b.id === optionId);
 
@@ -101,7 +110,7 @@ export function SolarExplorer({
         audioService.speakZh(hintMsg);
       }
     },
-    [currentQuiz]
+    [currentQuiz, quizStatus]
   );
 
   const handleSelectBody = useCallback(
@@ -112,20 +121,17 @@ export function SolarExplorer({
       }
       setSelectedId(id);
       setFocusNonce((n) => n + 1);
-      setExperimentHintVisible(false);
+      clearExperiment();
       audioService.playSfx('select');
     },
-    [activeTab, handleAnswerQuiz]
+    [activeTab, clearExperiment, handleAnswerQuiz]
   );
 
   const handleTriggerExperiment = useCallback(() => {
-    setExperimentNonce((n) => n + 1);
-    setExperimentHintVisible(true);
-    if (hintTimerRef.current !== null) {
-      window.clearTimeout(hintTimerRef.current);
-    }
+    clearExperiment();
+    setActiveExperiment({ ...selectedBody.experiment });
     hintTimerRef.current = window.setTimeout(() => {
-      setExperimentHintVisible(false);
+      clearExperiment();
     }, 5500);
 
     const sfx =
@@ -134,20 +140,18 @@ export function SolarExplorer({
         : 'sparkle';
     audioService.playSfx(sfx);
     audioService.speakZh(selectedBody.experiment.activeHint);
-  }, [selectedBody]);
+  }, [clearExperiment, selectedBody]);
 
   const handleChangeTab = useCallback(
     (tab: SolarPanelTab) => {
       setActiveTab(tab);
-      setQuizStatus('idle');
-      setQuizMessage('');
       if (tab === 'quiz') {
+        clearExperiment();
         audioService.playSfx('tap');
-        const q = SOLAR_QUIZZES[quizIndex] ?? SOLAR_QUIZZES[0];
-        audioService.speakZh(q.questionZh);
+        audioService.speakZh(currentQuiz.questionZh);
       }
     },
-    [quizIndex]
+    [clearExperiment, currentQuiz]
   );
 
   const handleNextQuiz = useCallback(() => {
@@ -210,8 +214,7 @@ export function SolarExplorer({
             selectedId={selectedId}
             focusNonce={focusNonce}
             onSelectBody={handleSelectBody}
-            activeExperimentId={selectedBody.experiment.id}
-            experimentNonce={experimentNonce}
+            activeExperiment={activeExperiment}
             quizFeedback={quizFeedback}
             isQuizMode={activeTab === 'quiz'}
           />
@@ -250,7 +253,7 @@ export function SolarExplorer({
           activeTab={activeTab}
           onChangeTab={handleChangeTab}
           onTriggerExperiment={handleTriggerExperiment}
-          experimentHintVisible={experimentHintVisible}
+          experimentHintVisible={activeExperiment !== null}
           quizzes={SOLAR_QUIZZES}
           quizIndex={quizIndex}
           completedQuizzes={progress.completedQuizzes}

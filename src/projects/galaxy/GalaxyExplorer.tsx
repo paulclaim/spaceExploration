@@ -45,6 +45,7 @@ export function GalaxyExplorer({
 
   const [activeScaleId, setActiveScaleId] =
     useState<ScaleStep['id']>('milky-way');
+  const [scaleSelectionCount, setScaleSelectionCount] = useState(0);
   const [selectedLandmarkId, setSelectedLandmarkId] =
     useState<string>('orion-arm');
   const [isPaused, setIsPaused] = useState<boolean>(false);
@@ -168,6 +169,7 @@ export function GalaxyExplorer({
   const handleSelectScaleStep = useCallback(
     (step: ScaleStep) => {
       setActiveScaleId(step.id);
+      setScaleSelectionCount((count) => count + 1);
       if (step.focusTargetId) {
         const target = GALAXY_LANDMARKS.find(
           (item) => item.id === step.focusTargetId
@@ -217,12 +219,12 @@ export function GalaxyExplorer({
     setPanelMode(mode);
     audioService.playSfx('tap');
     if (mode === 'quiz') {
-      const quiz = GALAXY_QUIZZES[0];
+      const quiz = GALAXY_QUIZZES[currentQuizIndex] ?? GALAXY_QUIZZES[0];
       if (quiz) {
         audioService.speakZh(quiz.questionZh);
       }
     }
-  }, []);
+  }, [currentQuizIndex]);
 
   const handleSpeakQuiz = useCallback((quiz: SpaceQuizItem) => {
     audioService.playSfx('tap');
@@ -297,6 +299,7 @@ export function GalaxyExplorer({
             landmarks={GALAXY_LANDMARKS}
             selectedLandmarkId={selectedLandmarkId}
             activeScaleStep={activeScaleStep}
+            scaleSelectionCount={scaleSelectionCount}
             isPaused={isPaused}
             onTogglePause={handleTogglePause}
             activeExperimentId={activeExperimentId}

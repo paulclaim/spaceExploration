@@ -433,6 +433,7 @@ export function SolarLabPanel({
                   key={optId}
                   type="button"
                   className={`solar-quiz-option-btn${isSolvedTarget ? ' is-correct' : ''}`}
+                  disabled={quizStatus === 'correct'}
                   onClick={() => onAnswerQuiz(optId)}
                 >
                   <PlanetThumbIcon body={body} size={32} />
