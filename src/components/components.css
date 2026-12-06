@@ -1476,13 +1476,19 @@
   box-shadow: 0 2px 6px rgba(6, 11, 25, 0.35);
 }
 
-.space-guide-next-btn:hover {
+.space-guide-next-btn:hover:not(:disabled) {
   filter: brightness(1.06);
   transform: translateY(-1px);
 }
 
-.space-guide-next-btn:active {
+.space-guide-next-btn:active:not(:disabled) {
   transform: scale(0.97);
+}
+
+.space-guide-next-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 .space-guide-auto-btn {
