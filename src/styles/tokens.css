@@ -50,6 +50,8 @@
 
 html {
   font-size: 16px;
+  scroll-padding-top: var(--guide-scroll-top, 5rem);
+  scroll-padding-bottom: var(--guide-scroll-bottom, calc(6.75rem + env(safe-area-inset-bottom, 0px)));
 }
 
 body {
@@ -108,10 +110,78 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+/* 统一视觉引导脉冲高亮与小手角标 */
+@keyframes guide-pulse {
+  from {
+    box-shadow:
+      0 0 0 2px var(--accent-amber),
+      0 0 0 5px rgba(255, 183, 3, 0.3),
+      0 0 16px rgba(255, 183, 3, 0.38);
+  }
+  to {
+    box-shadow:
+      0 0 0 3px #FFD166,
+      0 0 0 10px rgba(255, 183, 3, 0.14),
+      0 0 28px rgba(255, 183, 3, 0.65);
+  }
+}
+
+@keyframes guide-pointer-bob {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.96;
+  }
+  to {
+    transform: translate3d(0, -4px, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+
+[data-guide-active="true"] {
+  position: relative;
+  z-index: 2;
+  border-color: var(--accent-amber);
+  box-shadow:
+    0 0 0 2px var(--accent-amber),
+    0 0 0 6px rgba(255, 183, 3, 0.28),
+    0 0 20px rgba(255, 183, 3, 0.45);
+  animation: guide-pulse 1.5s var(--ease-out-smooth) infinite alternate;
+}
+
+[data-guide-active="true"]::after {
+  content: "👆";
+  position: absolute;
+  inset-block-start: -0.75rem;
+  inset-inline-end: 0.25rem;
+  z-index: 3;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.9rem;
+  min-block-size: 1.9rem;
+  padding: 0.12rem 0.32rem;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--accent-amber);
+  background: var(--bg-cosmos);
+  color: var(--text-primary);
+  font-size: 1.05rem;
+  line-height: 1;
+  box-shadow:
+    0 4px 14px rgba(6, 11, 25, 0.78),
+    0 0 12px rgba(255, 183, 3, 0.55);
+  animation: guide-pointer-bob 0.95s var(--ease-out-smooth) infinite alternate;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+
+  [data-guide-active="true"],
+  [data-guide-active="true"]::after {
+    animation: none;
   }
 }

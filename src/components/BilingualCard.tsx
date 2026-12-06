@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BilingualTerm } from '../types/space';
 import { audioService, useAudioState } from '../services/audioService';
 import { progressService, useExplorerProgress } from '../services/progressService';
+
+export type BilingualCardAction = 'speak-story' | 'speak-en' | 'speak-follow';
 
 export interface BilingualCardProps {
   badgeId: string;
@@ -10,6 +12,8 @@ export interface BilingualCardProps {
   shortTitle: string;
   storyZh: string;
   color: string;
+  activeGuideTarget?: BilingualCardAction | null;
+  onActionTriggered?: (action: BilingualCardAction) => void;
 }
 
 export function BilingualCard({
@@ -19,6 +23,8 @@ export function BilingualCard({
   shortTitle,
   storyZh,
   color,
+  activeGuideTarget = null,
+  onActionTriggered,
 }: BilingualCardProps): React.JSX.Element {
   const audioState = useAudioState();
   const progress = useExplorerProgress();
@@ -28,17 +34,13 @@ export function BilingualCard({
 
   const badgeRecord = progress.badges[badgeId];
   const learnedCount = badgeRecord?.learnedEnCount ?? 0;
+  const prevBadgeStateRef = useRef<{ badgeId: string; count: number }>({
+    badgeId,
+    count: learnedCount,
+  });
+  const suppressExternalBannerRef = useRef(false);
 
-  useEffect(() => {
-    setFeedbackMessage('');
-    return () => {
-      if (feedbackTimerRef.current !== null) {
-        clearTimeout(feedbackTimerRef.current);
-      }
-    };
-  }, [badgeId]);
-
-  const showTemporaryFeedback = (message: string, triggerStar: boolean): void => {
+  const showTemporaryFeedback = useCallback((message: string, triggerStar: boolean): void => {
     if (feedbackTimerRef.current !== null) {
       clearTimeout(feedbackTimerRef.current);
     }
@@ -50,9 +52,36 @@ export function BilingualCard({
       setFeedbackMessage('');
       feedbackTimerRef.current = null;
     }, 3200);
-  };
+  }, []);
+
+  useEffect(() => {
+    setFeedbackMessage('');
+    prevBadgeStateRef.current = { badgeId, count: learnedCount };
+    return () => {
+      if (feedbackTimerRef.current !== null) {
+        clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, [badgeId]);
+
+  // 监听同一 badgeId 下跟读次数递增（支持外部空格键/自动连读触发）
+  useEffect(() => {
+    const prev = prevBadgeStateRef.current;
+    if (prev.badgeId === badgeId && learnedCount > prev.count) {
+      if (suppressExternalBannerRef.current) {
+        suppressExternalBannerRef.current = false;
+      } else {
+        showTemporaryFeedback(
+          `太棒啦！${term.en} 小星星点亮啦，跟读满 ${learnedCount} 次！`,
+          true
+        );
+      }
+    }
+    prevBadgeStateRef.current = { badgeId, count: learnedCount };
+  }, [badgeId, learnedCount, term.en, showTemporaryFeedback]);
 
   const handleSpeakStory = (): void => {
+    onActionTriggered?.('speak-story');
     if (audioState.muted) {
       showTemporaryFeedback('当前已静音，点右上角语音开关即可收听故事。', false);
       return;
@@ -63,6 +92,7 @@ export function BilingualCard({
   };
 
   const handleSpeakEnglish = (): void => {
+    suppressExternalBannerRef.current = true;
     progressService.recordEnglishRead({
       id: badgeId,
       project,
@@ -71,6 +101,7 @@ export function BilingualCard({
       en: term.en,
       color,
     });
+    onActionTriggered?.('speak-en');
 
     if (audioState.muted) {
       showTemporaryFeedback('已点亮小星星！打开右上角语音开关就能听英语发音。', true);
@@ -83,6 +114,7 @@ export function BilingualCard({
   };
 
   const handleFollowAlong = (): void => {
+    suppressExternalBannerRef.current = true;
     progressService.recordEnglishRead({
       id: badgeId,
       project,
@@ -91,6 +123,7 @@ export function BilingualCard({
       en: term.en,
       color,
     });
+    onActionTriggered?.('speak-follow');
 
     if (audioState.muted) {
       showTemporaryFeedback('已记录跟读小星星！打开右上角语音开关就能听慢速领读。', true);
@@ -142,6 +175,7 @@ export function BilingualCard({
         <button
           type="button"
           className="bilingual-audio-btn bilingual-audio-btn--zh"
+          data-guide-active={activeGuideTarget === 'speak-story' ? 'true' : undefined}
           onClick={handleSpeakStory}
         >
           <span aria-hidden="true">🔊</span>
@@ -151,6 +185,7 @@ export function BilingualCard({
         <button
           type="button"
           className="bilingual-audio-btn bilingual-audio-btn--en"
+          data-guide-active={activeGuideTarget === 'speak-en' ? 'true' : undefined}
           onClick={handleSpeakEnglish}
         >
           <span aria-hidden="true">🔤</span>
@@ -160,6 +195,7 @@ export function BilingualCard({
         <button
           type="button"
           className="bilingual-audio-btn bilingual-audio-btn--slow"
+          data-guide-active={activeGuideTarget === 'speak-follow' ? 'true' : undefined}
           onClick={handleFollowAlong}
         >
           <span aria-hidden="true">🐢</span>

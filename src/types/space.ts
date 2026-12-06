@@ -80,3 +80,14 @@ export interface BadgeRecord {
   learnedEnCount: number;
   unlockedAt: number;
 }
+
+export interface GuideStepInfo {
+  stepLabelZh: string;
+  progressText: string;
+  activeTargetId: string;
+  awaitingAnswer?: boolean;
+}
+
+export interface GuidedExplorerHandle {
+  triggerGuidedStep: () => 'advanced' | 'finished';
+}

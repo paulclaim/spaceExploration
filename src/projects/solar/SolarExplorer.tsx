@@ -1,8 +1,19 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import type { SolarBody } from '../../types/space';
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  useImperativeHandle,
+} from 'react';
+import type { GuideStepInfo, GuidedExplorerHandle, SolarBody } from '../../types/space';
 import { SOLAR_BODIES, SOLAR_QUIZZES } from './solarData';
 import { SolarCanvas } from './SolarCanvas';
-import { SolarLabPanel, PlanetThumbIcon, type SolarPanelTab } from './SolarLabPanel';
+import {
+  SolarLabPanel,
+  PlanetThumbIcon,
+  type SolarPanelTab,
+  type SolarGuidePanelTarget,
+} from './SolarLabPanel';
 import { audioService } from '../../services/audioService';
 import { progressService, useExplorerProgress } from '../../services/progressService';
 import './solar.css';
@@ -12,16 +23,26 @@ export { SOLAR_BODIES, SOLAR_QUIZZES } from './solarData';
 export interface SolarExplorerProps {
   onBackHome?: () => void;
   onSwitchToGalaxy?: () => void;
+  guideRef?: React.Ref<GuidedExplorerHandle>;
+  onGuideStepChange?: (info: GuideStepInfo) => void;
 }
+
+type ExploreSubStep = 0 | 1 | 2 | 3 | 4;
 
 export function SolarExplorer({
   onBackHome,
   onSwitchToGalaxy,
+  guideRef,
+  onGuideStepChange,
 }: SolarExplorerProps): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string>('earth');
   const [focusNonce, setFocusNonce] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<SolarPanelTab>('explore');
+  const [subStep, setSubStep] = useState<ExploreSubStep>(0);
+  const [touredIds, setTouredIds] = useState<string[]>(['earth']);
+
   const [activeExperiment, setActiveExperiment] = useState<SolarBody['experiment'] | null>(null);
+  const [isJumping, setIsJumping] = useState<boolean>(false);
 
   const [quizIndex, setQuizIndex] = useState<number>(0);
   const [quizStatus, setQuizStatus] = useState<'idle' | 'correct' | 'wrong'>('idle');
@@ -33,10 +54,19 @@ export function SolarExplorer({
   } | null>(null);
 
   const hintTimerRef = useRef<number | null>(null);
+  const jumpTimerRef = useRef<number | null>(null);
+  const onGuideStepChangeRef = useRef(onGuideStepChange);
+  onGuideStepChangeRef.current = onGuideStepChange;
+
   const progress = useExplorerProgress();
 
-  const selectedBody =
-    SOLAR_BODIES.find((b) => b.id === selectedId) ?? SOLAR_BODIES[3];
+  const bodyIndex = Math.max(
+    0,
+    SOLAR_BODIES.findIndex((b) => b.id === selectedId)
+  );
+  const selectedBody = SOLAR_BODIES[bodyIndex] ?? SOLAR_BODIES[3];
+  const nextBody = SOLAR_BODIES[(bodyIndex + 1) % SOLAR_BODIES.length];
+  const isTourFinished = touredIds.length >= SOLAR_BODIES.length;
   const currentQuiz = SOLAR_QUIZZES[quizIndex] ?? SOLAR_QUIZZES[0];
 
   const unlockedSolarCount = SOLAR_BODIES.filter(
@@ -55,11 +85,14 @@ export function SolarExplorer({
     });
   }, [selectedBody]);
 
-  // 卸载时清理定时器和语音
+  // 卸载时清理全部定时器和语音
   useEffect(() => {
     return () => {
       if (hintTimerRef.current !== null) {
         window.clearTimeout(hintTimerRef.current);
+      }
+      if (jumpTimerRef.current !== null) {
+        window.clearTimeout(jumpTimerRef.current);
       }
       audioService.stopSpeech();
     };
@@ -119,9 +152,16 @@ export function SolarExplorer({
         handleAnswerQuiz(id);
         return;
       }
+      if (jumpTimerRef.current !== null) {
+        window.clearTimeout(jumpTimerRef.current);
+        jumpTimerRef.current = null;
+      }
+      setIsJumping(false);
       setSelectedId(id);
       setFocusNonce((n) => n + 1);
       clearExperiment();
+      setSubStep(0);
+      setTouredIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
       audioService.playSfx('select');
     },
     [activeTab, clearExperiment, handleAnswerQuiz]
@@ -140,7 +180,38 @@ export function SolarExplorer({
         : 'sparkle';
     audioService.playSfx(sfx);
     audioService.speakZh(selectedBody.experiment.activeHint);
+    setSubStep((prev) => (prev <= 2 ? 3 : prev));
   }, [clearExperiment, selectedBody]);
+
+  const handleTriggerJump = useCallback(() => {
+    if (jumpTimerRef.current !== null) {
+      window.clearTimeout(jumpTimerRef.current);
+    }
+    setIsJumping(false);
+    window.requestAnimationFrame(() => {
+      setIsJumping(true);
+    });
+    audioService.playSfx(selectedBody.jumpMultiplier >= 2 ? 'rocket' : 'sparkle');
+    audioService.speakZh(selectedBody.jumpNote);
+    jumpTimerRef.current = window.setTimeout(() => {
+      setIsJumping(false);
+      jumpTimerRef.current = null;
+    }, 950);
+    setSubStep((prev) => (prev <= 3 ? 4 : prev));
+  }, [selectedBody]);
+
+  const handleBilingualAction = useCallback(
+    (action: 'speak-story' | 'speak-en' | 'speak-follow') => {
+      if (action === 'speak-story') {
+        setSubStep((prev) => (prev === 0 ? 1 : prev));
+      } else if (action === 'speak-follow') {
+        setSubStep((prev) => (prev <= 1 ? 2 : prev));
+      } else if (action === 'speak-en') {
+        setSubStep((prev) => (prev === 0 ? 1 : prev));
+      }
+    },
+    []
+  );
 
   const handleChangeTab = useCallback(
     (tab: SolarPanelTab) => {
@@ -171,6 +242,186 @@ export function SolarExplorer({
     audioService.speakZh(SOLAR_QUIZZES[0].questionZh);
   }, []);
 
+  // 计算当前步骤高亮与引导状态
+  let panelGuideTarget: SolarGuidePanelTarget = null;
+  let dockGuideId: string | null = null;
+  let finishGalaxyGuide = false;
+  let guideInfo: GuideStepInfo;
+
+  if (activeTab === 'explore') {
+    const progressText = `漫游太阳系 · ${selectedBody.term.zh} (${bodyIndex + 1}/${SOLAR_BODIES.length})`;
+    if (subStep === 0) {
+      panelGuideTarget = 'speak-story';
+      guideInfo = {
+        stepLabelZh: `听${selectedBody.term.zh}讲中文故事`,
+        progressText,
+        activeTargetId: `solar-story-${selectedBody.id}`,
+      };
+    } else if (subStep === 1) {
+      panelGuideTarget = 'speak-follow';
+      guideInfo = {
+        stepLabelZh: `跟我慢速念 ${selectedBody.term.en}`,
+        progressText,
+        activeTargetId: `solar-follow-${selectedBody.id}`,
+      };
+    } else if (subStep === 2) {
+      panelGuideTarget = 'experiment';
+      guideInfo = {
+        stepLabelZh: `做实验：${selectedBody.experiment.buttonLabel}`,
+        progressText,
+        activeTargetId: `solar-experiment-${selectedBody.id}`,
+      };
+    } else if (subStep === 3) {
+      panelGuideTarget = 'jump';
+      guideInfo = {
+        stepLabelZh: `小宇航员在${selectedBody.term.zh}跳一跳`,
+        progressText,
+        activeTargetId: `solar-jump-${selectedBody.id}`,
+      };
+    } else if (!isTourFinished) {
+      dockGuideId = nextBody.id;
+      guideInfo = {
+        stepLabelZh: `飞往下一颗星球：${nextBody.term.zh}`,
+        progressText,
+        activeTargetId: `solar-dock-${nextBody.id}`,
+      };
+    } else {
+      if (onSwitchToGalaxy) {
+        finishGalaxyGuide = true;
+      } else {
+        dockGuideId = selectedBody.id;
+      }
+      guideInfo = {
+        stepLabelZh: '太阳系漫游完成，准备前往银河系',
+        progressText,
+        activeTargetId: `solar-finish-${selectedBody.id}`,
+      };
+    }
+  } else {
+    const progressText = `太阳系寻宝 · 第 ${quizIndex + 1}/${SOLAR_QUIZZES.length} 题`;
+    if (quizStatus === 'correct') {
+      panelGuideTarget = 'quiz-next';
+      guideInfo = {
+        stepLabelZh:
+          quizIndex < SOLAR_QUIZZES.length - 1
+            ? '答对啦！继续下一道寻宝题'
+            : '全通关啦！再玩一次寻宝',
+        progressText,
+        activeTargetId: `solar-quiz-next-${currentQuiz.id}`,
+      };
+    } else {
+      panelGuideTarget = 'quiz-speak';
+      guideInfo = {
+        stepLabelZh: '听一听寻宝题目，在星图或选项里找答案',
+        progressText,
+        activeTargetId: `solar-quiz-speak-${currentQuiz.id}`,
+        awaitingAnswer: true,
+      };
+    }
+  }
+
+  // 上报最新引导状态给 App 底部领航条
+  useEffect(() => {
+    onGuideStepChangeRef.current?.(guideInfo);
+  }, [
+    guideInfo.stepLabelZh,
+    guideInfo.progressText,
+    guideInfo.activeTargetId,
+  ]);
+
+  // 暴露给 Space 空格键与自动连读的步进接口
+  const triggerGuidedStep = useCallback((): 'advanced' | 'finished' => {
+    if (activeTab === 'quiz') {
+      if (quizStatus === 'correct') {
+        if (quizIndex < SOLAR_QUIZZES.length - 1) {
+          handleNextQuiz();
+        } else {
+          handleRestartQuiz();
+        }
+      } else {
+        audioService.playSfx('tap');
+        audioService.speakZh(currentQuiz.questionZh);
+      }
+      return 'advanced';
+    }
+
+    if (subStep === 0) {
+      audioService.playSfx('tap');
+      audioService.speakZh(
+        `${selectedBody.term.zh}，${selectedBody.shortTitle}。${selectedBody.storyZh}`
+      );
+      setSubStep(1);
+      return 'advanced';
+    }
+
+    if (subStep === 1) {
+      progressService.recordEnglishRead({
+        id: selectedBody.id,
+        project: 'solar',
+        zh: selectedBody.term.zh,
+        pinyin: selectedBody.term.pinyin,
+        en: selectedBody.term.en,
+        color: selectedBody.primaryColor,
+      });
+      audioService.playSfx('sparkle');
+      audioService.speakFollowAlong(selectedBody.term.zh, selectedBody.term.en);
+      setSubStep(2);
+      return 'advanced';
+    }
+
+    if (subStep === 2) {
+      handleTriggerExperiment();
+      return 'advanced';
+    }
+
+    if (subStep === 3) {
+      handleTriggerJump();
+      return 'advanced';
+    }
+
+    // subStep === 4：飞往下一颗星球或结束太阳系一轮漫游
+    if (isTourFinished) {
+      audioService.playSfx('celebrate');
+      return 'finished';
+    }
+
+    if (jumpTimerRef.current !== null) {
+      window.clearTimeout(jumpTimerRef.current);
+      jumpTimerRef.current = null;
+    }
+    setIsJumping(false);
+    setSelectedId(nextBody.id);
+    setFocusNonce((n) => n + 1);
+    clearExperiment();
+    setSubStep(0);
+    setTouredIds((prev) => (prev.includes(nextBody.id) ? prev : [...prev, nextBody.id]));
+    audioService.playSfx('select');
+    audioService.speakZh(`下一站，去看看${nextBody.term.zh}，${nextBody.term.en}！`);
+    return 'advanced';
+  }, [
+    activeTab,
+    quizStatus,
+    quizIndex,
+    currentQuiz,
+    handleNextQuiz,
+    handleRestartQuiz,
+    subStep,
+    selectedBody,
+    clearExperiment,
+    handleTriggerExperiment,
+    handleTriggerJump,
+    isTourFinished,
+    nextBody,
+  ]);
+
+  useImperativeHandle(
+    guideRef,
+    () => ({
+      triggerGuidedStep,
+    }),
+    [triggerGuidedStep]
+  );
+
   return (
     <section className="solar-explorer" aria-labelledby="solar-view-heading">
       <header className="solar-header">
@@ -198,6 +449,7 @@ export function SolarExplorer({
               <button
                 type="button"
                 className="solar-nav-shortcut-btn"
+                data-guide-active={finishGalaxyGuide ? 'true' : undefined}
                 onClick={onSwitchToGalaxy}
               >
                 🌌 去银河系
@@ -222,6 +474,7 @@ export function SolarExplorer({
           <nav className="solar-dock" aria-label="十二天体快捷飞船导览栏">
             {SOLAR_BODIES.map((body) => {
               const isSelected = body.id === selectedId;
+              const isGuideTarget = dockGuideId === body.id;
               const hasBadge = Boolean(
                 progress.badges[`solar:${body.id}`] ?? progress.badges[body.id]
               );
@@ -231,6 +484,7 @@ export function SolarExplorer({
                   type="button"
                   className={`solar-dock-btn${isSelected ? ' is-selected' : ''}`}
                   aria-pressed={isSelected}
+                  data-guide-active={isGuideTarget ? 'true' : undefined}
                   onClick={() => handleSelectBody(body.id)}
                 >
                   <PlanetThumbIcon body={body} size={28} />
@@ -254,6 +508,10 @@ export function SolarExplorer({
           onChangeTab={handleChangeTab}
           onTriggerExperiment={handleTriggerExperiment}
           experimentHintVisible={activeExperiment !== null}
+          isJumping={isJumping}
+          onTriggerJump={handleTriggerJump}
+          activeGuideTarget={panelGuideTarget}
+          onBilingualAction={handleBilingualAction}
           quizzes={SOLAR_QUIZZES}
           quizIndex={quizIndex}
           completedQuizzes={progress.completedQuizzes}

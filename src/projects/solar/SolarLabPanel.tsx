@@ -1,9 +1,19 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React from 'react';
 import type { SolarBody, SpaceQuizItem } from '../../types/space';
 import { BilingualCard } from '../../components/BilingualCard';
 import { audioService } from '../../services/audioService';
 
 export type SolarPanelTab = 'explore' | 'quiz';
+
+export type SolarGuidePanelTarget =
+  | 'speak-story'
+  | 'speak-en'
+  | 'speak-follow'
+  | 'experiment'
+  | 'jump'
+  | 'quiz-speak'
+  | 'quiz-next'
+  | null;
 
 export interface PlanetThumbIconProps {
   body: SolarBody;
@@ -210,6 +220,10 @@ export interface SolarLabPanelProps {
   onChangeTab: (tab: SolarPanelTab) => void;
   onTriggerExperiment: () => void;
   experimentHintVisible: boolean;
+  isJumping: boolean;
+  onTriggerJump: () => void;
+  activeGuideTarget?: SolarGuidePanelTarget;
+  onBilingualAction?: (action: 'speak-story' | 'speak-en' | 'speak-follow') => void;
   quizzes: SpaceQuizItem[];
   quizIndex: number;
   completedQuizzes: Record<string, boolean>;
@@ -227,6 +241,10 @@ export function SolarLabPanel({
   onChangeTab,
   onTriggerExperiment,
   experimentHintVisible,
+  isJumping,
+  onTriggerJump,
+  activeGuideTarget = null,
+  onBilingualAction,
   quizzes,
   quizIndex,
   completedQuizzes,
@@ -236,47 +254,18 @@ export function SolarLabPanel({
   onNextQuiz,
   onRestartQuiz,
 }: SolarLabPanelProps): React.JSX.Element {
-  const [isJumping, setIsJumping] = useState(false);
-  const jumpTimerRef = useRef<number | null>(null);
-
-  // 切换星球时重置小宇航员跳跃动画
-  useEffect(() => {
-    if (jumpTimerRef.current !== null) {
-      window.clearTimeout(jumpTimerRef.current);
-      jumpTimerRef.current = null;
-    }
-    setIsJumping(false);
-  }, [selectedBody.id]);
-
-  useEffect(() => {
-    return () => {
-      if (jumpTimerRef.current !== null) {
-        window.clearTimeout(jumpTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleAstronautJump = () => {
-    if (jumpTimerRef.current !== null) {
-      window.clearTimeout(jumpTimerRef.current);
-    }
-    setIsJumping(false);
-    window.requestAnimationFrame(() => {
-      setIsJumping(true);
-    });
-    audioService.playSfx(selectedBody.jumpMultiplier >= 2 ? 'rocket' : 'sparkle');
-    audioService.speakZh(selectedBody.jumpNote);
-    jumpTimerRef.current = window.setTimeout(() => {
-      setIsJumping(false);
-      jumpTimerRef.current = null;
-    }, 950);
-  };
-
   const currentQuiz = quizzes[quizIndex] ?? quizzes[0];
   const completedCount = quizzes.filter((q) => Boolean(completedQuizzes[q.id])).length;
   const planetBarWidth = getJumpBarRatio(selectedBody.jumpMultiplier);
   const earthBarWidth = getJumpBarRatio(1.0);
   const jumpOffsetPx = Math.min(34, Math.max(4, Math.round(planetBarWidth * 0.34)));
+
+  const cardGuideTarget =
+    activeGuideTarget === 'speak-story' ||
+    activeGuideTarget === 'speak-en' ||
+    activeGuideTarget === 'speak-follow'
+      ? activeGuideTarget
+      : null;
 
   return (
     <aside className="solar-lab-panel" aria-label="太阳系探索实验室">
@@ -310,6 +299,8 @@ export function SolarLabPanel({
             shortTitle={selectedBody.shortTitle}
             storyZh={selectedBody.storyZh}
             color={selectedBody.primaryColor}
+            activeGuideTarget={cardGuideTarget}
+            onActionTriggered={onBilingualAction}
           />
 
           <div className="solar-lab-surface">
@@ -318,6 +309,7 @@ export function SolarLabPanel({
               <button
                 type="button"
                 className="solar-experiment-btn"
+                data-guide-active={activeGuideTarget === 'experiment' ? 'true' : undefined}
                 onClick={onTriggerExperiment}
               >
                 ✨ {selectedBody.experiment.buttonLabel}
@@ -335,7 +327,8 @@ export function SolarLabPanel({
                 <button
                   type="button"
                   className="solar-jump-action-btn"
-                  onClick={handleAstronautJump}
+                  data-guide-active={activeGuideTarget === 'jump' ? 'true' : undefined}
+                  onClick={onTriggerJump}
                 >
                   🚀 跳一跳比比看
                 </button>
@@ -413,6 +406,7 @@ export function SolarLabPanel({
             <button
               type="button"
               className="solar-quiz-speak-btn"
+              data-guide-active={activeGuideTarget === 'quiz-speak' ? 'true' : undefined}
               onClick={() => audioService.speakZh(currentQuiz.questionZh)}
             >
               🔊 听题目语音
@@ -463,6 +457,7 @@ export function SolarLabPanel({
                 <button
                   type="button"
                   className="solar-quiz-next-btn"
+                  data-guide-active={activeGuideTarget === 'quiz-next' ? 'true' : undefined}
                   onClick={onNextQuiz}
                 >
                   🎉 太棒了！下一题 ➜
@@ -471,6 +466,7 @@ export function SolarLabPanel({
                 <button
                   type="button"
                   className="solar-quiz-next-btn"
+                  data-guide-active={activeGuideTarget === 'quiz-next' ? 'true' : undefined}
                   onClick={onRestartQuiz}
                 >
                   🏆 全通关啦！再玩一次

@@ -1,4 +1,9 @@
-import type { ProjectId } from '../types/space';
+import { useCallback, useEffect, useImperativeHandle, useState } from 'react';
+import type {
+  GuideStepInfo,
+  GuidedExplorerHandle,
+  ProjectId,
+} from '../types/space';
 import { audioService } from '../services/audioService';
 
 export interface MissionHomeProps {
@@ -7,7 +12,11 @@ export interface MissionHomeProps {
   solarTotal: number;
   galaxyCount: number;
   galaxyTotal: number;
+  guideRef?: React.Ref<GuidedExplorerHandle>;
+  onGuideStepChange?: (info: GuideStepInfo) => void;
 }
+
+type HomeGuideStep = 'welcome' | 'launch-solar' | 'launch-galaxy';
 
 export function MissionHome({
   onEnterProject,
@@ -15,17 +24,79 @@ export function MissionHome({
   solarTotal,
   galaxyCount,
   galaxyTotal,
+  guideRef,
+  onGuideStepChange,
 }: MissionHomeProps): React.JSX.Element {
+  const [homeStep, setHomeStep] = useState<HomeGuideStep>('welcome');
+
+  const recommendedProject = solarCount >= solarTotal ? 'galaxy' : 'solar';
+
+  useEffect(() => {
+    if (!onGuideStepChange) return;
+
+    if (homeStep === 'welcome') {
+      onGuideStepChange({
+        progressText: '探索基地 · 准备起航',
+        stepLabelZh: '先听启航广播，认识今天的两大太空冒险',
+        activeTargetId: 'home-welcome',
+      });
+      return;
+    }
+
+    if (homeStep === 'launch-galaxy') {
+      onGuideStepChange({
+        progressText: '探索基地 · 下一站银河系',
+        stepLabelZh: '点击或按空格键出发去探索银河系',
+        activeTargetId: 'home-launch-galaxy',
+      });
+      return;
+    }
+
+    onGuideStepChange({
+      progressText: '探索基地 · 下一站太阳系',
+      stepLabelZh: '点击或按空格键出发去探索太阳系',
+      activeTargetId: 'home-launch-solar',
+    });
+  }, [homeStep, onGuideStepChange]);
+
   const solarRatio = solarTotal > 0 ? Math.min(100, Math.round((solarCount / solarTotal) * 100)) : 0;
   const galaxyRatio =
     galaxyTotal > 0 ? Math.min(100, Math.round((galaxyCount / galaxyTotal) * 100)) : 0;
 
-  const handleSpeakWelcome = (): void => {
+  const handleSpeakWelcome = useCallback((): void => {
     audioService.playSfx('sparkle');
     audioService.speakZh(
       '欢迎来到小小宇航员太空探索舱！快选一扇舱门出发，认识太阳系行星和闪亮银河系吧！'
     );
-  };
+    setHomeStep(recommendedProject === 'galaxy' ? 'launch-galaxy' : 'launch-solar');
+  }, [recommendedProject]);
+
+  const handleLaunchProject = useCallback(
+    (project: Exclude<ProjectId, 'home'>): void => {
+      audioService.playSfx('rocket');
+      onEnterProject(project);
+    },
+    [onEnterProject]
+  );
+
+  useImperativeHandle(
+    guideRef,
+    () => ({
+      triggerGuidedStep: () => {
+        if (homeStep === 'welcome') {
+          handleSpeakWelcome();
+          return 'advanced';
+        }
+        if (homeStep === 'launch-galaxy') {
+          handleLaunchProject('galaxy');
+          return 'advanced';
+        }
+        handleLaunchProject('solar');
+        return 'advanced';
+      },
+    }),
+    [homeStep, handleSpeakWelcome, handleLaunchProject]
+  );
 
   return (
     <div className="mission-home">
@@ -78,7 +149,12 @@ export function MissionHome({
           <p className="mission-hero-subtitle">
             点一点星星和银河，听故事学英语，收集二十枚闪亮太空徽章。
           </p>
-          <button type="button" className="mission-hero-voice-btn" onClick={handleSpeakWelcome}>
+          <button
+            type="button"
+            className="mission-hero-voice-btn"
+            data-guide-active={homeStep === 'welcome' ? 'true' : undefined}
+            onClick={handleSpeakWelcome}
+          >
             <span aria-hidden="true">🔊</span>
             <span>听启航广播</span>
           </button>
@@ -180,10 +256,8 @@ export function MissionHome({
               <button
                 type="button"
                 className="portal-launch-btn portal-launch-btn--solar"
-                onClick={() => {
-                  audioService.playSfx('rocket');
-                  onEnterProject('solar');
-                }}
+                data-guide-active={homeStep === 'launch-solar' ? 'true' : undefined}
+                onClick={() => handleLaunchProject('solar')}
               >
                 <span aria-hidden="true">🚀</span>
                 <span>出发去探索太阳系</span>
@@ -274,10 +348,8 @@ export function MissionHome({
               <button
                 type="button"
                 className="portal-launch-btn portal-launch-btn--galaxy"
-                onClick={() => {
-                  audioService.playSfx('rocket');
-                  onEnterProject('galaxy');
-                }}
+                data-guide-active={homeStep === 'launch-galaxy' ? 'true' : undefined}
+                onClick={() => handleLaunchProject('galaxy')}
               >
                 <span aria-hidden="true">🌌</span>
                 <span>出发去探索银河系</span>

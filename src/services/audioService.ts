@@ -59,6 +59,8 @@ const listeners = new Set<Listener>();
 let audioCtx: AudioContext | null = null;
 let speechSessionId = 0;
 let fallbackTimerId: ReturnType<typeof setTimeout> | null = null;
+const SPEECH_START_TIMEOUT_MS = 5000;
+const SPEECH_STALL_TIMEOUT_MS = 60000;
 
 function notify(): void {
   for (const listener of listeners) {
@@ -267,9 +269,18 @@ function speakUtterance(
       utterance.voice = voice;
     }
 
-    const finishIfCurrent = (runCallback: boolean): void => {
-      if (sessionId !== speechSessionId) return;
+    let settled = false;
+    const finishIfCurrent = (runCallback: boolean, cancel = false): void => {
+      if (settled || sessionId !== speechSessionId) return;
+      settled = true;
       clearFallbackTimer();
+      if (cancel) {
+        try {
+          synth.cancel();
+        } catch {
+          // 仍然释放语音状态，让领航可以继续。
+        }
+      }
       if (runCallback && onComplete && !state.muted) {
         onComplete();
       } else {
@@ -277,14 +288,26 @@ function speakUtterance(
       }
     };
 
+    const watchForStall = (): void => {
+      if (settled || sessionId !== speechSessionId) return;
+      clearFallbackTimer();
+      // 有些语音不报告分词事件，长段落按字数和语速留出时间。
+      const stallTimeout = Math.max(SPEECH_STALL_TIMEOUT_MS, trimmed.length * 700 / rate);
+      fallbackTimerId = setTimeout(() => finishIfCurrent(false, true), stallTimeout);
+    };
+    utterance.onstart = watchForStall;
+    utterance.onboundary = watchForStall;
     utterance.onend = () => finishIfCurrent(true);
     utterance.onerror = () => finishIfCurrent(false);
 
-    const estimatedMs = Math.min(15000, Math.max(3500, trimmed.length * (lang === 'zh' ? 280 : 180)));
     clearFallbackTimer();
     fallbackTimerId = setTimeout(() => {
-      finishIfCurrent(false);
-    }, estimatedMs);
+      if (synth.speaking) {
+        watchForStall();
+      } else {
+        finishIfCurrent(false, true);
+      }
+    }, SPEECH_START_TIMEOUT_MS);
 
     synth.speak(utterance);
   } catch {

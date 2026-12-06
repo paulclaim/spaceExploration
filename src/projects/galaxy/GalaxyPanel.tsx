@@ -2,11 +2,22 @@ import React from 'react';
 import { BilingualCard } from '../../components/BilingualCard';
 import type { GalaxyLandmark, SpaceQuizItem } from '../../types/space';
 
+export type GalaxyPanelGuideTarget =
+  | { kind: 'bilingual'; action: 'speak-story' | 'speak-en' | 'speak-follow' }
+  | { kind: 'experiment' }
+  | { kind: 'landmark-chip'; landmarkId: string }
+  | { kind: 'quiz-speak' }
+  | { kind: 'quiz-next' }
+  | { kind: 'quiz-restart' }
+  | null;
+
 export interface GalaxyPanelProps {
   landmarks: GalaxyLandmark[];
   selectedLandmark: GalaxyLandmark;
   unlockedBadgeIds: Record<string, boolean>;
   activeExperimentId: string | null;
+  guideTarget?: GalaxyPanelGuideTarget;
+  onBilingualAction?: (action: 'speak-story' | 'speak-en' | 'speak-follow') => void;
   onSelectLandmark: (landmarkId: string) => void;
   onRunExperiment: (landmark: GalaxyLandmark) => void;
   quizzes: SpaceQuizItem[];
@@ -27,6 +38,8 @@ export function GalaxyPanel({
   selectedLandmark,
   unlockedBadgeIds,
   activeExperimentId,
+  guideTarget = null,
+  onBilingualAction,
   onSelectLandmark,
   onRunExperiment,
   quizzes,
@@ -46,6 +59,8 @@ export function GalaxyPanel({
   const isExperimentActive =
     activeExperimentId === selectedLandmark.experiment.id;
   const isLastQuiz = currentQuizIndex >= quizzes.length - 1;
+  const bilingualGuideTarget =
+    guideTarget?.kind === 'bilingual' ? guideTarget.action : null;
 
   return (
     <aside className="galaxy-panel" aria-label="银河奇观学习面板">
@@ -87,6 +102,9 @@ export function GalaxyPanel({
             {landmarks.map((item) => {
               const isSelected = item.id === selectedLandmark.id;
               const isUnlocked = Boolean(unlockedBadgeIds[item.id]);
+              const isGuidedChip =
+                guideTarget?.kind === 'landmark-chip' &&
+                guideTarget.landmarkId === item.id;
               return (
                 <button
                   key={item.id}
@@ -95,6 +113,7 @@ export function GalaxyPanel({
                     isSelected ? 'is-selected' : ''
                   }`}
                   aria-pressed={isSelected}
+                  data-guide-active={isGuidedChip ? 'true' : undefined}
                   onClick={() => onSelectLandmark(item.id)}
                 >
                   <span
@@ -123,6 +142,8 @@ export function GalaxyPanel({
             shortTitle={selectedLandmark.shortTitle}
             storyZh={selectedLandmark.storyZh}
             color={selectedLandmark.color}
+            activeGuideTarget={bilingualGuideTarget}
+            onActionTriggered={onBilingualAction}
           />
 
           <section
@@ -137,6 +158,9 @@ export function GalaxyPanel({
               style={{
                 borderColor: selectedLandmark.color,
               }}
+              data-guide-active={
+                guideTarget?.kind === 'experiment' ? 'true' : undefined
+              }
               onClick={() => onRunExperiment(selectedLandmark)}
             >
               🧪 {selectedLandmark.experiment.buttonLabel}
@@ -175,6 +199,9 @@ export function GalaxyPanel({
             <button
               type="button"
               className="galaxy-quiz-speak-btn"
+              data-guide-active={
+                guideTarget?.kind === 'quiz-speak' ? 'true' : undefined
+              }
               onClick={() => onSpeakQuiz(currentQuiz)}
             >
               🔊 读题目
@@ -230,6 +257,9 @@ export function GalaxyPanel({
                   <button
                     type="button"
                     className="galaxy-quiz-next-btn"
+                    data-guide-active={
+                      guideTarget?.kind === 'quiz-next' ? 'true' : undefined
+                    }
                     onClick={onNextQuiz}
                   >
                     下一题
@@ -239,6 +269,9 @@ export function GalaxyPanel({
                     <button
                       type="button"
                       className="galaxy-quiz-next-btn"
+                      data-guide-active={
+                        guideTarget?.kind === 'quiz-restart' ? 'true' : undefined
+                      }
                       onClick={onRestartQuizzes}
                     >
                       再玩一轮

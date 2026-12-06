@@ -4,6 +4,7 @@ import type { ScaleStep } from '../../types/space';
 export interface GalaxyScaleBarProps {
   steps: ScaleStep[];
   activeStepId: ScaleStep['id'];
+  activeGuideScaleId?: ScaleStep['id'] | null;
   onSelectStep: (step: ScaleStep) => void;
   onSpeakAnalogy: (step: ScaleStep) => void;
 }
@@ -18,6 +19,7 @@ const SCALE_ICONS: Record<ScaleStep['id'], string> = {
 export function GalaxyScaleBar({
   steps,
   activeStepId,
+  activeGuideScaleId,
   onSelectStep,
   onSpeakAnalogy,
 }: GalaxyScaleBarProps): React.JSX.Element {
@@ -49,12 +51,14 @@ export function GalaxyScaleBar({
       >
         {steps.map((step) => {
           const isActive = step.id === activeStep.id;
+          const isGuided = activeGuideScaleId === step.id;
           return (
             <button
               key={step.id}
               type="button"
               className={`galaxy-scale-btn ${isActive ? 'is-active' : ''}`}
               aria-pressed={isActive}
+              data-guide-active={isGuided ? 'true' : undefined}
               onClick={() => onSelectStep(step)}
             >
               <span className="galaxy-scale-icon" aria-hidden="true">

@@ -1,10 +1,15 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { ProjectId } from './types/space';
+import type {
+  GuideStepInfo,
+  GuidedExplorerHandle,
+  ProjectId,
+} from './types/space';
 import { audioService, useAudioState } from './services/audioService';
 import { useExplorerProgress } from './services/progressService';
 import { MissionHome } from './components/MissionHome';
 import { SpacePassportDialog } from './components/SpacePassportDialog';
+import { SpaceGuideBar } from './components/SpaceGuideBar';
 import {
   SolarExplorer,
   SOLAR_BODIES,
@@ -33,14 +38,32 @@ const NAV_OPTIONS: NavOption[] = [
   { id: 'galaxy', label: '穿越银河系' },
 ];
 
+const INITIAL_GUIDE_INFO: GuideStepInfo = {
+  progressText: '探索基地 · 准备起航',
+  stepLabelZh: '先听启航广播，认识今天的两大太空冒险',
+  activeTargetId: 'home-welcome',
+};
+
 type DocumentWithTransition = Document & {
   startViewTransition?: (callback: () => void) => { finished: Promise<void> };
 };
 
+const SPACE_KEY_CONTROLS =
+  'button, input, textarea, select, summary, a[href], [role="button"], [role="tab"], [role="checkbox"], [role="radio"], [role="switch"], [role="menuitem"], [role="option"]';
+
 export function App(): React.JSX.Element {
   const [activeProject, setActiveProject] = useState<ProjectId>('home');
   const [passportOpen, setPassportOpen] = useState(false);
+  const [autoPlay, setAutoPlay] = useState(false);
+  const [guideInfo, setGuideInfo] = useState<GuideStepInfo>(INITIAL_GUIDE_INFO);
+  const [stepEpoch, setStepEpoch] = useState(0);
+
   const mainRef = useRef<HTMLElement | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const guideBarRef = useRef<HTMLElement | null>(null);
+  const activeGuideRef = useRef<GuidedExplorerHandle | null>(null);
+  const stepStartedAtRef = useRef<number>(Date.now());
+  const minStayMsRef = useRef<number>(2800);
 
   const audioState = useAudioState();
   const progress = useExplorerProgress();
@@ -52,7 +75,7 @@ export function App(): React.JSX.Element {
   const totalUnlockedCount = solarUnlockedCount + galaxyUnlockedCount;
   const totalBadges = SOLAR_BODIES.length + GALAXY_LANDMARKS.length;
 
-  const focusViewHeading = (): void => {
+  const focusViewHeading = useCallback((): void => {
     const mainEl = mainRef.current;
     if (!mainEl) return;
     const heading = mainEl.querySelector<HTMLElement>('h1');
@@ -61,43 +84,171 @@ export function App(): React.JSX.Element {
       heading.setAttribute('tabindex', '-1');
     }
     heading.focus({ preventScroll: true });
-  };
+  }, []);
 
-  const navigateTo = (nextProject: ProjectId): void => {
-    if (nextProject === activeProject) return;
+  const navigateTo = useCallback(
+    (nextProject: ProjectId, options?: { preserveAutoPlay?: boolean }): void => {
+      if (nextProject === activeProject) return;
 
-    audioService.stopSpeech();
-    audioService.playSfx('tap');
+      if (!options?.preserveAutoPlay) {
+        setAutoPlay(false);
+      }
 
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      audioService.stopSpeech();
+      audioService.playSfx('tap');
+      stepStartedAtRef.current = Date.now();
+      minStayMsRef.current = 1200;
+      setStepEpoch((n) => n + 1);
 
-    const doc = document as DocumentWithTransition;
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (typeof doc.startViewTransition === 'function' && !prefersReducedMotion) {
-      const transition = doc.startViewTransition(() => {
-        flushSync(() => {
-          setActiveProject(nextProject);
+      const doc = document as DocumentWithTransition;
+
+      if (typeof doc.startViewTransition === 'function' && !prefersReducedMotion) {
+        const transition = doc.startViewTransition(() => {
+          flushSync(() => {
+            window.scrollTo({ top: 0, behavior: 'instant' });
+            setActiveProject(nextProject);
+          });
         });
-      });
 
-      transition.finished
-        .then(() => {
-          focusViewHeading();
-          window.scrollTo({ top: 0 });
-        })
-        .catch(() => {
-          focusViewHeading();
+        transition.finished
+        .then(focusViewHeading, focusViewHeading);
+        return;
+      }
+
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      setActiveProject(nextProject);
+      requestAnimationFrame(focusViewHeading);
+    },
+    [activeProject, focusViewHeading]
+  );
+
+  const executeGuidedStep = useCallback((): void => {
+    const handle = activeGuideRef.current;
+    if (!handle) return;
+
+    stepStartedAtRef.current = Date.now();
+    minStayMsRef.current = 2800;
+    setStepEpoch((n) => n + 1);
+
+    const status = handle.triggerGuidedStep();
+    if (status === 'finished') {
+      if (activeProject === 'solar') {
+        navigateTo('galaxy', { preserveAutoPlay: true });
+        return;
+      }
+      if (activeProject === 'galaxy') {
+        setAutoPlay(false);
+        setPassportOpen(true);
+      }
+    }
+  }, [activeProject, navigateTo]);
+
+  // 固定栏在窄屏会换行，按实际高度给引导目标和页面底部留出空间。
+  useEffect(() => {
+    const header = headerRef.current;
+    const guideBar = guideBarRef.current;
+    if (!header || !guideBar) return;
+
+    const root = document.documentElement;
+    let rafId: number;
+    const revealGuideTarget = (): void => {
+      const top = Math.ceil(header.getBoundingClientRect().bottom) + 8;
+      const bottom = Math.ceil(window.innerHeight - guideBar.getBoundingClientRect().top) + 8;
+      root.style.setProperty('--guide-scroll-top', `${top}px`);
+      root.style.setProperty('--guide-scroll-bottom', `${bottom}px`);
+
+      if (!passportOpen) {
+        const target = mainRef.current?.querySelector('[data-guide-active="true"]');
+        target?.scrollIntoView({
+          block: 'nearest',
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
         });
+      }
+    };
+    const scheduleReveal = (): void => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(revealGuideTarget);
+    };
+
+    rafId = requestAnimationFrame(revealGuideTarget);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scheduleReveal);
+    observer?.observe(header);
+    observer?.observe(guideBar);
+    window.addEventListener('resize', scheduleReveal);
+    return () => {
+      cancelAnimationFrame(rafId);
+      observer?.disconnect();
+      window.removeEventListener('resize', scheduleReveal);
+    };
+  }, [guideInfo.activeTargetId, activeProject, passportOpen]);
+
+  // 全局 Space 空格键步进领航
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.code !== 'Space' && event.key !== ' ') return;
+      if (passportOpen || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+      const target = event.target;
+      if (target instanceof Element && target.closest(SPACE_KEY_CONTROLS)) return;
+      if (target instanceof HTMLElement && target.isContentEditable) {
+        return;
+      }
+
+      event.preventDefault();
+      if (event.repeat) return;
+
+      executeGuidedStep();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [passportOpen, executeGuidedStep]);
+
+  // 等语音结束再推进，问答模式留在当前题等待作答。
+  useEffect(() => {
+    if (!autoPlay || passportOpen || audioState.speaking || guideInfo.awaitingAnswer) return;
+
+    const elapsed = Date.now() - stepStartedAtRef.current;
+    const waitMs = Math.max(1000, minStayMsRef.current - elapsed);
+    const nextTimer = setTimeout(() => {
+      if (!audioService.getState().speaking) executeGuidedStep();
+    }, waitMs);
+
+    return () => clearTimeout(nextTimer);
+  }, [
+    autoPlay,
+    passportOpen,
+    activeProject,
+    stepEpoch,
+    audioState.speaking,
+    guideInfo.awaitingAnswer,
+    executeGuidedStep,
+  ]);
+
+  // 页面卸载时清理语音并停止自动连读
+  useEffect(() => {
+    return () => {
+      audioService.stopSpeech();
+    };
+  }, []);
+
+  const handleToggleAutoPlay = (): void => {
+    if (autoPlay) {
+      setAutoPlay(false);
+      audioService.stopSpeech();
+      audioService.playSfx('tap');
       return;
     }
 
-    setActiveProject(nextProject);
-    requestAnimationFrame(() => {
-      focusViewHeading();
-      window.scrollTo({ top: 0 });
-    });
+    if (audioState.muted) {
+      audioService.setMuted(false);
+    }
+    setAutoPlay(true);
+    if (!audioService.getState().speaking) executeGuidedStep();
   };
 
   const handleToggleMuted = (): void => {
@@ -108,9 +259,16 @@ export function App(): React.JSX.Element {
     }
   };
 
+  const handleOpenPassport = (): void => {
+    setAutoPlay(false);
+    audioService.stopSpeech();
+    audioService.playSfx('select');
+    setPassportOpen(true);
+  };
+
   return (
     <div className="cockpit-shell">
-      <header className="cockpit-header">
+      <header ref={headerRef} className="cockpit-header">
         <div className="cockpit-header-inner">
           <button
             type="button"
@@ -168,10 +326,7 @@ export function App(): React.JSX.Element {
             <button
               type="button"
               className="header-action-btn header-passport-btn"
-              onClick={() => {
-                audioService.playSfx('select');
-                setPassportOpen(true);
-              }}
+              onClick={handleOpenPassport}
               aria-label={`打开太空护照，当前已收集 ${totalUnlockedCount} 枚徽章，共 ${totalBadges} 枚`}
             >
               <span aria-hidden="true">🏅</span>
@@ -192,11 +347,13 @@ export function App(): React.JSX.Element {
       <main ref={mainRef} className="cockpit-main">
         {activeProject === 'home' && (
           <MissionHome
-            onEnterProject={(project) => navigateTo(project)}
+            onEnterProject={(project) => navigateTo(project, { preserveAutoPlay: true })}
             solarCount={solarUnlockedCount}
             solarTotal={SOLAR_BODIES.length}
             galaxyCount={galaxyUnlockedCount}
             galaxyTotal={GALAXY_LANDMARKS.length}
+            guideRef={activeGuideRef}
+            onGuideStepChange={setGuideInfo}
           />
         )}
 
@@ -204,6 +361,8 @@ export function App(): React.JSX.Element {
           <SolarExplorer
             onBackHome={() => navigateTo('home')}
             onSwitchToGalaxy={() => navigateTo('galaxy')}
+            guideRef={activeGuideRef}
+            onGuideStepChange={setGuideInfo}
           />
         )}
 
@@ -211,9 +370,20 @@ export function App(): React.JSX.Element {
           <GalaxyExplorer
             onBackHome={() => navigateTo('home')}
             onSwitchToSolar={() => navigateTo('solar')}
+            guideRef={activeGuideRef}
+            onGuideStepChange={setGuideInfo}
           />
         )}
       </main>
+
+      <SpaceGuideBar
+        ref={guideBarRef}
+        progressText={guideInfo.progressText}
+        stepLabelZh={guideInfo.stepLabelZh}
+        autoPlay={autoPlay}
+        onNextStep={executeGuidedStep}
+        onToggleAutoPlay={handleToggleAutoPlay}
+      />
 
       <SpacePassportDialog
         open={passportOpen}
