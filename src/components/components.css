@@ -1,0 +1,1122 @@
+/* =========================================================
+   全站主壳层、基地首页、双语点读卡与太空护照模态样式
+   严格遵守：
+   - 仅使用 var(--font-en) 与 var(--font-zh) 两种字体族
+   - 字号使用 --text-heading / --text-body / --text-sm（不低于 14px）
+   - 禁止全属性通配过渡，禁止对根元素设置纵向或横向溢出裁剪
+   - 触控目标尺寸 >= 44px（点读核心操作 >= 48px）
+   ========================================================= */
+
+.cockpit-shell {
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse 80% 55% at 15% 0%, rgba(56, 189, 248, 0.14), transparent 62%),
+    radial-gradient(ellipse 70% 50% at 88% 8%, rgba(255, 183, 3, 0.1), transparent 58%),
+    var(--bg-cosmos);
+  color: var(--text-primary);
+}
+
+/* 顶部驾驶舱单行紧凑导航栏 */
+.cockpit-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(6, 11, 25, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.cockpit-header-inner {
+  max-inline-size: 1360px;
+  margin-inline: auto;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.cockpit-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: var(--target-size);
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-zh);
+  font-size: clamp(1.125rem, 1.8vw, 1.375rem);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    transform 0.2s var(--ease-out-smooth),
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.cockpit-brand:hover {
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.cockpit-brand:active {
+  transform: scale(0.98);
+}
+
+.cockpit-brand-emblem {
+  inline-size: 32px;
+  block-size: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-amber), #ff8c00);
+  color: #060b19;
+  box-shadow: 0 0 14px rgba(255, 183, 3, 0.42);
+  flex-shrink: 0;
+}
+
+/* 中央分段切换控件 */
+.nav-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.nav-segment-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: var(--target-size);
+  padding: 8px 16px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-zh);
+  font-size: var(--text-body);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.22s var(--ease-out-smooth),
+    color 0.22s ease,
+    transform 0.18s var(--ease-out-smooth),
+    box-shadow 0.22s ease;
+}
+
+.nav-segment-btn:hover {
+  color: var(--text-primary);
+  background: rgba(148, 179, 255, 0.12);
+}
+
+.nav-segment-btn[aria-current='page'] {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.26), rgba(56, 189, 248, 0.14));
+  color: #ffffff;
+  box-shadow:
+    inset 0 0 0 1px rgba(56, 189, 248, 0.55),
+    0 4px 14px rgba(56, 189, 248, 0.18);
+}
+
+.nav-segment-btn:active {
+  transform: scale(0.97);
+}
+
+/* 右侧功能按钮区 */
+.header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.header-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.18s var(--ease-out-smooth);
+}
+
+.header-action-btn:hover {
+  border-color: rgba(56, 189, 248, 0.52);
+  background: rgba(30, 49, 96, 0.85);
+}
+
+.header-action-btn:active {
+  transform: scale(0.97);
+}
+
+.header-action-btn--muted {
+  color: var(--text-muted);
+  border-color: rgba(251, 113, 133, 0.42);
+  background: rgba(251, 113, 133, 0.12);
+}
+
+.header-passport-btn {
+  border-color: rgba(255, 183, 3, 0.48);
+  background: rgba(255, 183, 3, 0.14);
+  color: #ffe69c;
+}
+
+.header-passport-btn:hover {
+  border-color: rgba(255, 183, 3, 0.82);
+  background: rgba(255, 183, 3, 0.24);
+}
+
+.tabular-count {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-en), var(--font-zh);
+}
+
+.cockpit-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* =========================================================
+   基地首页 MissionHome（全宽沉浸式，拒绝 50/50 分栏模板）
+   ========================================================= */
+.mission-home {
+  position: relative;
+  flex: 1;
+  overflow-x: clip;
+  padding: clamp(24px, 4vw, 48px) 20px clamp(36px, 5vw, 60px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.mission-starfield-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.mission-starfield-svg {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  opacity: 0.9;
+}
+
+.mission-home-content {
+  position: relative;
+  z-index: 1;
+  inline-size: 100%;
+  max-inline-size: 1120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(24px, 4vw, 40px);
+}
+
+.mission-hero {
+  max-inline-size: 720px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.mission-hero-title {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: clamp(1.85rem, 4.4vw, 2.85rem);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  text-shadow: 0 4px 28px rgba(56, 189, 248, 0.28);
+  text-wrap: balance;
+}
+
+.mission-hero-title:focus {
+  outline: none;
+}
+
+.mission-hero-subtitle {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: clamp(1rem, 1.8vw, 1.1875rem);
+  line-height: 1.65;
+  color: #d6e3ff;
+  max-inline-size: 540px;
+  text-wrap: pretty;
+}
+
+.mission-hero-voice-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 46px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(20, 34, 68, 0.78);
+  color: #e0f2fe;
+  font-family: var(--font-zh);
+  font-size: var(--text-body);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 0.2s var(--ease-out-smooth),
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.mission-hero-voice-btn:hover {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.8);
+  transform: translateY(-1px);
+}
+
+.mission-hero-voice-btn:active {
+  transform: scale(0.98);
+}
+
+/* 并列交互入口舱门 */
+.mission-portals {
+  inline-size: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(18px, 3vw, 28px);
+}
+
+.portal-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: clamp(20px, 3vw, 28px);
+  border-radius: 28px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+  box-shadow: 0 18px 46px rgba(2, 6, 20, 0.55);
+  transition:
+    transform 0.28s var(--ease-out-smooth),
+    border-color 0.25s ease,
+    box-shadow 0.28s ease;
+}
+
+.portal-card:hover {
+  transform: translateY(-4px);
+}
+
+.portal-card--solar {
+  background:
+    radial-gradient(circle at 82% 20%, rgba(255, 183, 3, 0.16), transparent 54%),
+    var(--bg-panel);
+  border-color: rgba(255, 183, 3, 0.3);
+}
+
+.portal-card--solar:hover {
+  border-color: rgba(255, 183, 3, 0.65);
+  box-shadow: 0 22px 54px rgba(255, 183, 3, 0.16);
+}
+
+.portal-card--galaxy {
+  background:
+    radial-gradient(circle at 82% 20%, rgba(56, 189, 248, 0.18), transparent 56%),
+    var(--bg-panel);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+.portal-card--galaxy:hover {
+  border-color: rgba(56, 189, 248, 0.65);
+  box-shadow: 0 22px 54px rgba(56, 189, 248, 0.18);
+}
+
+.portal-visual {
+  inline-size: 100%;
+  aspect-ratio: 16 / 8.5;
+  border-radius: 20px;
+  background: rgba(6, 11, 25, 0.72);
+  border: 1px solid rgba(148, 179, 255, 0.16);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.portal-visual-svg {
+  inline-size: 100%;
+  block-size: 100%;
+  display: block;
+}
+
+.portal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.portal-heading-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.portal-title {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: var(--text-heading);
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.portal-en-name {
+  font-family: var(--font-en);
+  font-size: var(--text-body);
+  font-weight: 800;
+  color: var(--accent-cyan);
+  letter-spacing: 0.01em;
+}
+
+.portal-card--solar .portal-en-name {
+  color: var(--accent-amber);
+}
+
+.portal-desc {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: var(--text-body);
+  line-height: 1.6;
+  color: #cddaf5;
+}
+
+.portal-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.portal-progress-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.portal-progress-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.portal-progress-track {
+  inline-size: 100%;
+  block-size: 10px;
+  border-radius: 999px;
+  background: rgba(148, 179, 255, 0.16);
+  overflow: hidden;
+}
+
+.portal-progress-fill {
+  block-size: 100%;
+  border-radius: 999px;
+  transition: inline-size 0.45s var(--ease-out-smooth);
+}
+
+.portal-progress-fill--solar {
+  background: linear-gradient(90deg, #ffb703, #fb7185);
+}
+
+.portal-progress-fill--galaxy {
+  background: linear-gradient(90deg, #38bdf8, #34d399);
+}
+
+.portal-launch-btn {
+  inline-size: 100%;
+  min-block-size: 52px;
+  padding: 12px 24px;
+  border: none;
+  border-radius: 16px;
+  font-family: var(--font-zh);
+  font-size: var(--text-body);
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition:
+    transform 0.2s var(--ease-out-smooth),
+    filter 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.portal-launch-btn--solar {
+  background: linear-gradient(135deg, #ffb703, #fb923c);
+  color: #060b19;
+  box-shadow: 0 8px 22px rgba(255, 183, 3, 0.3);
+}
+
+.portal-launch-btn--galaxy {
+  background: linear-gradient(135deg, #38bdf8, #34d399);
+  color: #060b19;
+  box-shadow: 0 8px 22px rgba(56, 189, 248, 0.3);
+}
+
+.portal-launch-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-2px);
+}
+
+.portal-launch-btn:active {
+  transform: scale(0.98);
+}
+
+/* =========================================================
+   通用双语点读组件 BilingualCard
+   ========================================================= */
+.bilingual-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 22px;
+  background: rgba(13, 23, 48, 0.92);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 12px 32px rgba(2, 6, 20, 0.42);
+}
+
+.bilingual-card-accent-bar {
+  position: absolute;
+  top: 0;
+  left: 20px;
+  right: 20px;
+  block-size: 4px;
+  border-radius: 0 0 6px 6px;
+}
+
+.bilingual-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.bilingual-zh-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bilingual-pinyin {
+  margin: 0;
+  font-family: var(--font-en), var(--font-zh);
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--accent-amber);
+  letter-spacing: 0.03em;
+}
+
+.bilingual-zh-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.bilingual-zh-name {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: clamp(1.625rem, 2.6vw, 2rem);
+  font-weight: 800;
+  line-height: 1.2;
+  color: #ffffff;
+}
+
+.bilingual-short-title {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.bilingual-star-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 183, 3, 0.14);
+  border: 1px solid rgba(255, 183, 3, 0.35);
+  color: #ffe69c;
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.bilingual-star-badge--pop {
+  animation: star-pop-celebrate 0.65s var(--ease-out-smooth);
+}
+
+@keyframes star-pop-celebrate {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 183, 3, 0.55);
+  }
+  45% {
+    transform: scale(1.18);
+    box-shadow: 0 0 20px 6px rgba(255, 183, 3, 0.45);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 183, 3, 0);
+  }
+}
+
+/* 英语单词主展示区 */
+.bilingual-en-showcase {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(20, 34, 68, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.bilingual-en-word {
+  font-family: var(--font-en);
+  font-size: clamp(1.625rem, 2.8vw, 2.125rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #7dd3fc;
+  letter-spacing: 0.01em;
+}
+
+.bilingual-phonetic {
+  font-family: var(--font-en), var(--font-zh);
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+/* 三大高对比点读按钮（>= 48px） */
+.bilingual-audio-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bilingual-audio-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 50px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    transform 0.18s var(--ease-out-smooth),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.bilingual-audio-btn:hover {
+  transform: translateY(-2px);
+}
+
+.bilingual-audio-btn:active {
+  transform: scale(0.97);
+}
+
+.bilingual-audio-btn--zh {
+  background: rgba(255, 183, 3, 0.18);
+  border-color: rgba(255, 183, 3, 0.5);
+  color: #ffe8a3;
+}
+
+.bilingual-audio-btn--zh:hover {
+  background: rgba(255, 183, 3, 0.28);
+  border-color: rgba(255, 183, 3, 0.8);
+}
+
+.bilingual-audio-btn--en {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.52);
+  color: #d0f0ff;
+}
+
+.bilingual-audio-btn--en:hover {
+  background: rgba(56, 189, 248, 0.32);
+  border-color: rgba(56, 189, 248, 0.85);
+}
+
+.bilingual-audio-btn--slow {
+  background: rgba(52, 211, 153, 0.18);
+  border-color: rgba(52, 211, 153, 0.5);
+  color: #cbfce8;
+}
+
+.bilingual-audio-btn--slow:hover {
+  background: rgba(52, 211, 153, 0.28);
+  border-color: rgba(52, 211, 153, 0.85);
+}
+
+.bilingual-star-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 183, 3, 0.14);
+  border: 1px solid rgba(255, 183, 3, 0.36);
+  color: #fde68a;
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  animation: toast-rise 0.3s var(--ease-out-smooth);
+}
+
+@keyframes toast-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bilingual-story {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: var(--text-body);
+  line-height: 1.72;
+  color: #e6eeff;
+  text-wrap: pretty;
+}
+
+.bilingual-memory-tip {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 183, 3, 0.1);
+  border-left: 4px solid var(--accent-amber);
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: #fef08a;
+}
+
+/* =========================================================
+   太空护照原生模态弹窗 SpacePassportDialog
+   ========================================================= */
+.passport-dialog {
+  margin: auto;
+  inline-size: min(820px, calc(100vw - 24px));
+  max-block-size: min(88dvh, 860px);
+  padding: 0;
+  border-radius: 28px;
+  border: 1px solid rgba(148, 179, 255, 0.32);
+  background: #0b132b;
+  color: var(--text-primary);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.passport-dialog::backdrop {
+  background: rgba(3, 7, 18, 0.76);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.passport-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: clamp(18px, 3vw, 28px);
+}
+
+.passport-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.passport-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.passport-title {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: var(--text-heading);
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.passport-summary-text {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: var(--text-body);
+  color: #cbd5e1;
+}
+
+.passport-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 179, 255, 0.35);
+  background: rgba(20, 34, 68, 0.9);
+  color: #ffffff;
+  font-family: var(--font-zh);
+  font-size: var(--text-body);
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.18s var(--ease-out-smooth);
+}
+
+.passport-close-btn:hover {
+  background: rgba(251, 113, 133, 0.22);
+  border-color: rgba(251, 113, 133, 0.7);
+}
+
+.passport-close-btn:active {
+  transform: scale(0.96);
+}
+
+.passport-stats-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: rgba(20, 34, 68, 0.78);
+  border: 1px solid var(--border-subtle);
+}
+
+.passport-stat-item {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--font-zh);
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.passport-stat-value {
+  font-family: var(--font-en), var(--font-zh);
+  font-size: var(--text-heading);
+  font-weight: 800;
+  color: var(--accent-amber);
+  font-variant-numeric: tabular-nums;
+}
+
+.passport-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.passport-section-title {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: var(--text-body);
+  font-weight: 800;
+  color: #93c5fd;
+}
+
+.passport-badge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 12px;
+}
+
+.passport-badge-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 108px;
+  padding: 12px 10px;
+  border-radius: 18px;
+  border: 1px solid rgba(148, 179, 255, 0.18);
+  background: rgba(15, 27, 56, 0.56);
+  color: var(--text-muted);
+  text-align: center;
+  font-family: var(--font-zh);
+}
+
+.passport-badge-tile--unlocked {
+  background: rgba(20, 38, 78, 0.92);
+  border-color: rgba(255, 183, 3, 0.45);
+  color: #ffffff;
+  cursor: pointer;
+  transition:
+    transform 0.2s var(--ease-out-smooth),
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.passport-badge-tile--unlocked:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 183, 3, 0.85);
+  box-shadow: 0 8px 20px rgba(255, 183, 3, 0.18);
+}
+
+.passport-badge-tile--unlocked:active {
+  transform: scale(0.97);
+}
+
+.passport-badge-orb {
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.passport-badge-orb--locked {
+  background: rgba(148, 179, 255, 0.14);
+  border: 2px dashed rgba(148, 179, 255, 0.35);
+}
+
+.passport-badge-zh {
+  font-size: var(--text-body);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.passport-badge-en {
+  font-family: var(--font-en);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: #7dd3fc;
+}
+
+.passport-badge-hint {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.passport-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.passport-footer-tip {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.passport-reset-btn {
+  min-block-size: var(--target-size);
+  padding: 8px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(251, 113, 133, 0.35);
+  background: rgba(251, 113, 133, 0.1);
+  color: #fda4af;
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.passport-reset-btn:hover {
+  background: rgba(251, 113, 133, 0.22);
+  border-color: rgba(251, 113, 133, 0.65);
+}
+
+/* =========================================================
+   响应式布局（保障 390px 移动端不溢出、不碰撞、不挤压）
+   ========================================================= */
+@media (max-width: 960px) {
+  .cockpit-header-inner {
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    gap: 10px;
+  }
+
+  .cockpit-brand {
+    order: 1;
+    font-size: 1.125rem;
+    padding: 4px 8px 4px 4px;
+  }
+
+  .header-actions {
+    order: 2;
+    gap: 8px;
+  }
+
+  .nav-segmented {
+    order: 3;
+    inline-size: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .nav-segment-btn {
+    padding: 8px 6px;
+    font-size: var(--text-sm);
+  }
+}
+
+@media (max-width: 768px) {
+  .mission-portals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bilingual-audio-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 440px) {
+  .cockpit-header-inner {
+    padding: 8px 10px;
+    gap: 8px 6px;
+  }
+
+  .cockpit-brand-emblem {
+    inline-size: 26px;
+    block-size: 26px;
+  }
+
+  .cockpit-brand {
+    font-size: 1rem;
+    gap: 6px;
+    padding: 4px 6px 4px 2px;
+  }
+
+  .header-actions {
+    gap: 6px;
+  }
+
+  .header-action-btn {
+    padding: 6px 10px;
+    gap: 4px;
+    font-size: var(--text-sm);
+  }
+
+  .header-label-full {
+    display: none;
+  }
+
+  .passport-badge-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 441px) {
+  .header-label-compact {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .cockpit-brand,
+  .nav-segment-btn,
+  .header-action-btn,
+  .passport-close-btn,
+  .passport-reset-btn {
+    min-block-size: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-card,
+  .portal-launch-btn,
+  .nav-segment-btn,
+  .header-action-btn,
+  .bilingual-audio-btn,
+  .bilingual-star-badge--pop,
+  .bilingual-star-toast,
+  .passport-badge-tile--unlocked {
+    animation: none;
+    transition: none;
+  }
+
+  .portal-card:hover,
+  .portal-launch-btn:hover,
+  .bilingual-audio-btn:hover,
+  .passport-badge-tile--unlocked:hover {
+    transform: none;
+  }
+}

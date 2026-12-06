@@ -1,0 +1,117 @@
+:root {
+  /* 深空主题色彩 Token */
+  --bg-cosmos: #060B19;
+  --bg-cosmos-deep: #0B132B;
+  --bg-panel: rgba(13, 23, 48, 0.86);
+  --bg-surface: rgba(20, 34, 68, 0.72);
+  --border-subtle: rgba(148, 179, 255, 0.22);
+
+  --text-primary: #F4F7FF;
+  --text-muted: #A9B8D8;
+
+  --accent-amber: #FFB703;
+  --accent-cyan: #38BDF8;
+  --accent-mint: #34D399;
+  --accent-coral: #FB7185;
+
+  /* 字体族：全站严格限制 2 种 */
+  --font-en: "Nunito", ui-rounded, sans-serif;
+  --font-zh: ui-rounded, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+
+  /* 严格 3 级正文字号，均不小于 14px */
+  --text-heading: clamp(1.375rem, 2.2vw, 1.75rem);
+  --text-body: 1rem;
+  --text-sm: 0.875rem;
+
+  /* 触控热区尺寸与圆角 */
+  --target-size: 44px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 9999px;
+
+  /* 标准动效曲线与层次 */
+  --ease-out-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-panel: 0 18px 48px rgba(3, 8, 22, 0.55);
+
+  color-scheme: dark;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 48px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  min-block-size: 100dvh;
+  background: var(--bg-cosmos);
+  color: var(--text-primary);
+  font-family: var(--font-en), var(--font-zh);
+  font-size: var(--text-body);
+  line-height: 1.6;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  margin: 0;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+button,
+[role="button"],
+summary {
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 原生模态弹窗滚动隔离 */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
