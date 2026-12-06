@@ -5,6 +5,11 @@ import {
   GALAXY_SCALE_STEPS,
   GALAXY_QUIZZES,
 } from '../projects/galaxy/GalaxyExplorer';
+import {
+  ROCKET_EQUIPMENTS,
+  ROCKET_STAGE_STEPS,
+  ROCKET_QUIZZES,
+} from '../projects/rocket/RocketExplorer';
 
 const FORBIDDEN_DASH_PATTERN = /—| - /;
 
@@ -114,6 +119,61 @@ describe('Space Exploration Data Integrity', () => {
         expect(landmarkIds.has(optionId), `Invalid optionId: ${optionId}`).toBe(true);
       }
       assertNonEmptyStrings(quiz, `GALAXY_QUIZZES.${quiz.id}`);
+    }
+  });
+
+  it('validates ROCKET_EQUIPMENTS has 8 unique entries with complete bilingual content', () => {
+    expect(ROCKET_EQUIPMENTS).toHaveLength(8);
+    const ids = new Set<string>();
+
+    for (const equipment of ROCKET_EQUIPMENTS) {
+      expect(ids.has(equipment.id), `Duplicate rocket equipment id: ${equipment.id}`).toBe(false);
+      ids.add(equipment.id);
+
+      expect(equipment.facts).toHaveLength(3);
+      expect(typeof equipment.position.x).toBe('number');
+      expect(Number.isFinite(equipment.position.x)).toBe(true);
+      expect(typeof equipment.position.y).toBe('number');
+      expect(Number.isFinite(equipment.position.y)).toBe(true);
+      expect(['pad', 'orbit', 'deep', 'reentry']).toContain(equipment.zone);
+      assertNonEmptyStrings(equipment, `ROCKET_EQUIPMENTS.${equipment.id}`);
+    }
+  });
+
+  it('validates ROCKET_STAGE_STEPS has 4 ordered stage steps referencing ROCKET_EQUIPMENTS', () => {
+    expect(ROCKET_STAGE_STEPS).toHaveLength(4);
+    const equipmentIds = new Set(ROCKET_EQUIPMENTS.map((equipment) => equipment.id));
+    const stepIds = new Set<string>();
+
+    ROCKET_STAGE_STEPS.forEach((step, index) => {
+      expect(stepIds.has(step.id), `Duplicate rocket stage step id: ${step.id}`).toBe(false);
+      stepIds.add(step.id);
+      expect(step.stepNumber).toBe(index + 1);
+      expect(
+        equipmentIds.has(step.focusTargetId),
+        `Invalid focusTargetId: ${step.focusTargetId}`
+      ).toBe(true);
+      expect(['pad', 'orbit', 'deep', 'reentry']).toContain(step.cameraZone);
+      assertNonEmptyStrings(step, `ROCKET_STAGE_STEPS.${step.id}`);
+    });
+  });
+
+  it('validates ROCKET_QUIZZES has 6 valid items referencing ROCKET_EQUIPMENTS', () => {
+    expect(ROCKET_QUIZZES).toHaveLength(6);
+    const equipmentIds = new Set(ROCKET_EQUIPMENTS.map((equipment) => equipment.id));
+    const quizIds = new Set<string>();
+
+    for (const quiz of ROCKET_QUIZZES) {
+      expect(quizIds.has(quiz.id), `Duplicate rocket quiz id: ${quiz.id}`).toBe(false);
+      quizIds.add(quiz.id);
+      expect(quiz.project).toBe('rocket');
+      expect(equipmentIds.has(quiz.targetId), `Invalid targetId: ${quiz.targetId}`).toBe(true);
+      expect(quiz.options.length).toBeGreaterThanOrEqual(2);
+      expect(quiz.options).toContain(quiz.targetId);
+      for (const optionId of quiz.options) {
+        expect(equipmentIds.has(optionId), `Invalid optionId: ${optionId}`).toBe(true);
+      }
+      assertNonEmptyStrings(quiz, `ROCKET_QUIZZES.${quiz.id}`);
     }
   });
 });

@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import type { BadgeRecord } from '../types/space';
+import type { BadgeRecord, SpaceModuleId } from '../types/space';
 
 export interface UnlockBadgeInput {
   id: string;
-  project: 'solar' | 'galaxy';
+  project: SpaceModuleId;
   zh: string;
   pinyin: string;
   en: string;
@@ -41,7 +41,7 @@ function isValidBadgeRecord(value: unknown): value is BadgeRecord {
   const item = value as Record<string, unknown>;
   return (
     typeof item.id === 'string' &&
-    (item.project === 'solar' || item.project === 'galaxy') &&
+    (item.project === 'solar' || item.project === 'galaxy' || item.project === 'rocket') &&
     typeof item.zh === 'string' &&
     typeof item.pinyin === 'string' &&
     typeof item.en === 'string' &&

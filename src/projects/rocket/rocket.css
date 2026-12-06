@@ -1,0 +1,893 @@
+/* =========================================================
+   火箭与航天探索模块样式
+   规范：仅用 var(--font-en) 与 var(--font-zh)，字号 >= 14px，
+   触控热区 >= 44px/48px，尊重 prefers-reduced-motion，390px 零水平溢出
+   ========================================================= */
+
+.rocket-explorer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 1380px;
+  margin-inline: auto;
+  padding: 12px 16px 28px;
+  box-sizing: border-box;
+  color: var(--text-primary);
+}
+
+.rocket-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rocket-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rocket-hero-title {
+  margin: 0;
+  font-family: var(--font-en), var(--font-zh);
+  font-size: var(--text-heading);
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+.rocket-hero-title:focus {
+  outline: none;
+}
+
+.rocket-hero-title:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.rocket-hero-subtitle {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+
+.rocket-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rocket-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: var(--target-size, 44px);
+  min-inline-size: var(--target-size, 44px);
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-en), var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--ease-out-smooth),
+    border-color 180ms var(--ease-out-smooth),
+    transform 180ms var(--ease-out-smooth);
+}
+
+.rocket-link-btn:hover {
+  background: rgba(30, 50, 96, 0.88);
+  border-color: rgba(56, 189, 248, 0.65);
+}
+
+.rocket-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .rocket-workspace {
+    grid-template-columns: minmax(0, 1.32fr) minmax(420px, 1fr);
+    gap: 22px;
+  }
+}
+
+.rocket-stage-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* 画布卡片与醒目点火工具栏 */
+.rocket-canvas-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+  box-shadow: 0 20px 44px rgba(3, 8, 22, 0.55);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.rocket-canvas-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: rgba(11, 19, 43, 0.9);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.rocket-ignite-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 48px;
+  min-inline-size: 48px;
+  padding: 10px 20px;
+  border: 2px solid #FDE047;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #F97316, #EF4444);
+  color: #FFFFFF;
+  font-family: var(--font-en), var(--font-zh);
+  font-size: var(--text-body);
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow:
+    0 6px 20px rgba(249, 115, 22, 0.42),
+    0 0 0 1px rgba(255, 183, 3, 0.3);
+  transition:
+    transform 180ms var(--ease-out-smooth),
+    filter 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.rocket-ignite-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow:
+    0 8px 24px rgba(249, 115, 22, 0.56),
+    0 0 0 2px rgba(253, 224, 71, 0.5);
+}
+
+.rocket-ignite-btn:active {
+  transform: scale(0.97);
+}
+
+.rocket-toolbar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rocket-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--target-size, 44px);
+  min-inline-size: var(--target-size, 44px);
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 179, 255, 0.34);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-en), var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--ease-out-smooth),
+    border-color 180ms var(--ease-out-smooth);
+}
+
+.rocket-tool-btn:hover {
+  background: rgba(24, 42, 86, 0.94);
+  border-color: var(--accent-cyan);
+}
+
+.rocket-tool-btn[aria-pressed='true'] {
+  background: rgba(255, 183, 3, 0.2);
+  border-color: var(--accent-amber);
+  color: #FFE39B;
+}
+
+.rocket-canvas-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(310px, 50vh, 520px);
+  min-height: 300px;
+  background: var(--bg-cosmos);
+}
+
+.rocket-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.rocket-canvas:active {
+  cursor: grabbing;
+}
+
+.rocket-canvas.is-hover-equip {
+  cursor: pointer;
+}
+
+.rocket-canvas-overlay-tip {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(6, 11, 25, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  color: var(--text-primary);
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.rocket-canvas-overlay-tip.is-experiment {
+  border-color: rgba(255, 183, 3, 0.68);
+  color: #FEF3C7;
+}
+
+/* 四步火箭任务穿梭条 */
+.rocket-stage-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+  min-width: 0;
+}
+
+.rocket-stage-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rocket-stage-heading {
+  margin: 0;
+  font-family: var(--font-en), var(--font-zh);
+  font-size: var(--text-heading);
+  font-weight: 800;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+.rocket-stage-speak-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--target-size, 44px);
+  min-inline-size: var(--target-size, 44px);
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.14);
+  color: #BAE6FD;
+  font-family: var(--font-en), var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--ease-out-smooth),
+    border-color 180ms var(--ease-out-smooth);
+}
+
+.rocket-stage-speak-btn:hover {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: var(--accent-cyan);
+}
+
+.rocket-stage-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .rocket-stage-segmented {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.rocket-stage-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-block-size: 48px;
+  min-inline-size: var(--target-size, 44px);
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition:
+    background-color 180ms var(--ease-out-smooth),
+    border-color 180ms var(--ease-out-smooth),
+    box-shadow 180ms var(--ease-out-smooth);
+}
+
+.rocket-stage-btn:hover {
+  background: rgba(31, 51, 96, 0.85);
+  border-color: rgba(148, 179, 255, 0.5);
+}
+
+.rocket-stage-btn.is-active {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 183, 3, 0.22),
+    rgba(56, 189, 248, 0.2)
+  );
+  border-color: var(--accent-amber);
+  box-shadow: 0 0 0 1px rgba(255, 183, 3, 0.35);
+}
+
+.rocket-stage-icon {
+  font-size: var(--text-body);
+  flex-shrink: 0;
+}
+
+.rocket-stage-labels {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rocket-stage-zh {
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-primary);
+  overflow-wrap: break-word;
+}
+
+.rocket-stage-en {
+  font-family: var(--font-en);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-muted);
+  overflow-wrap: break-word;
+}
+
+.rocket-stage-analogy {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  font-family: var(--font-zh);
+  font-size: var(--text-body);
+  line-height: 1.6;
+  color: #E4ECFF;
+  text-wrap: pretty;
+}
+
+/* 右侧航天实验室与装备寻宝面板 */
+.rocket-lab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.rocket-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(6, 11, 25, 0.65);
+  border: 1px solid var(--border-subtle);
+}
+
+.rocket-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 48px;
+  min-inline-size: 48px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-en), var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--ease-out-smooth),
+    color 180ms var(--ease-out-smooth),
+    border-color 180ms var(--ease-out-smooth);
+}
+
+.rocket-mode-btn:hover {
+  color: var(--text-primary);
+}
+
+.rocket-mode-btn.is-active {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: var(--text-primary);
+}
+
+.rocket-explore-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* 八大装备具象图形船坞 */
+.rocket-equip-dock {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.rocket-equip-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 48px;
+  min-inline-size: 48px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition:
+    background-color 180ms var(--ease-out-smooth),
+    border-color 180ms var(--ease-out-smooth),
+    transform 180ms var(--ease-out-smooth);
+}
+
+.rocket-equip-chip:hover {
+  background: rgba(34, 56, 106, 0.85);
+  border-color: rgba(148, 179, 255, 0.55);
+  transform: translateY(-1px);
+}
+
+.rocket-equip-chip.is-selected {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+}
+
+.rocket-equip-svg {
+  flex-shrink: 0;
+  display: block;
+}
+
+.rocket-equip-chip-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.rocket-equip-chip-zh {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rocket-equip-star {
+  color: var(--accent-amber);
+  flex-shrink: 0;
+}
+
+.rocket-lab-surface,
+.rocket-quiz-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+  border-radius: 20px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+  box-shadow: 0 18px 36px rgba(3, 8, 22, 0.45);
+  min-width: 0;
+}
+
+.rocket-panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.rocket-panel-section.is-first {
+  padding-top: 0;
+  border-top: none;
+}
+
+.rocket-section-title {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: var(--text-body);
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.rocket-experiment-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-block-size: 52px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  border: 2px solid var(--accent-amber);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 183, 3, 0.22),
+    rgba(56, 189, 248, 0.2)
+  );
+  color: var(--text-primary);
+  font-family: var(--font-en), var(--font-zh);
+  font-size: var(--text-body);
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--ease-out-smooth),
+    transform 180ms var(--ease-out-smooth);
+}
+
+.rocket-experiment-btn:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 183, 3, 0.34),
+    rgba(56, 189, 248, 0.3)
+  );
+  transform: translateY(-1px);
+}
+
+.rocket-experiment-btn.is-running {
+  box-shadow: 0 0 18px rgba(255, 183, 3, 0.36);
+}
+
+.rocket-experiment-hint {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(52, 211, 153, 0.14);
+  border-left: 3px solid var(--accent-mint);
+  color: #D1FAE5;
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+/* 装备寻宝答题区 */
+.rocket-quiz-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rocket-quiz-progress {
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--accent-amber);
+}
+
+.rocket-quiz-speak-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--target-size, 44px);
+  min-inline-size: var(--target-size, 44px);
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  background: rgba(56, 189, 248, 0.16);
+  color: #BAE6FD;
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 180ms var(--ease-out-smooth);
+}
+
+.rocket-quiz-speak-btn:hover {
+  background: rgba(56, 189, 248, 0.28);
+}
+
+.rocket-quiz-question {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: var(--text-heading);
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+.rocket-quiz-tip {
+  margin: 0;
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+
+.rocket-quiz-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rocket-quiz-option-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-block-size: 56px;
+  min-inline-size: 48px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--ease-out-smooth),
+    border-color 180ms var(--ease-out-smooth),
+    transform 180ms var(--ease-out-smooth);
+}
+
+.rocket-quiz-option-btn:hover:not(:disabled) {
+  background: rgba(34, 56, 106, 0.85);
+  border-color: rgba(148, 179, 255, 0.65);
+  transform: translateY(-1px);
+}
+
+.rocket-quiz-option-btn:disabled {
+  cursor: default;
+}
+
+.rocket-quiz-option-btn.is-correct {
+  background: rgba(52, 211, 153, 0.22);
+  border-color: var(--accent-mint);
+}
+
+.rocket-quiz-option-btn.is-wrong {
+  background: rgba(251, 113, 133, 0.2);
+  border-color: var(--accent-coral);
+}
+
+.rocket-quiz-option-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.rocket-quiz-option-zh {
+  font-family: var(--font-zh);
+  font-size: var(--text-body);
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.rocket-quiz-option-en {
+  font-family: var(--font-en);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.rocket-quiz-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-family: var(--font-zh);
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.rocket-quiz-feedback p {
+  margin: 0;
+}
+
+.rocket-quiz-feedback.is-correct {
+  background: rgba(52, 211, 153, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  color: #D1FAE5;
+}
+
+.rocket-quiz-feedback.is-wrong {
+  background: rgba(251, 113, 133, 0.16);
+  border: 1px solid rgba(251, 113, 133, 0.55);
+  color: #FFE4E6;
+}
+
+.rocket-quiz-next-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rocket-quiz-next-btn,
+.rocket-quiz-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  min-inline-size: 48px;
+  padding: 8px 18px;
+  border-radius: 12px;
+  font-family: var(--font-zh);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 180ms var(--ease-out-smooth);
+}
+
+.rocket-quiz-next-btn {
+  border: 1px solid var(--accent-mint);
+  background: rgba(52, 211, 153, 0.25);
+  color: #ECFDF5;
+}
+
+.rocket-quiz-next-btn:hover {
+  background: rgba(52, 211, 153, 0.36);
+}
+
+.rocket-quiz-secondary-btn {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+/* 响应式平板与 390px 移动端适配（确保零水平溢出） */
+@media (max-width: 1023px) {
+  .rocket-equip-dock {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .rocket-explorer {
+    padding: 10px 10px 24px;
+    gap: 12px;
+  }
+
+  .rocket-canvas-toolbar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .rocket-ignite-btn {
+    width: 100%;
+  }
+
+  .rocket-toolbar-controls {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .rocket-tool-btn {
+    padding: 6px 4px;
+    font-size: var(--text-sm);
+  }
+
+  .rocket-equip-dock {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .rocket-lab-surface,
+  .rocket-quiz-body,
+  .rocket-stage-bar {
+    padding: 14px;
+  }
+}
+
+@media (pointer: coarse) {
+  .rocket-link-btn,
+  .rocket-ignite-btn,
+  .rocket-tool-btn,
+  .rocket-stage-speak-btn,
+  .rocket-stage-btn,
+  .rocket-mode-btn,
+  .rocket-equip-chip,
+  .rocket-experiment-btn,
+  .rocket-quiz-speak-btn,
+  .rocket-quiz-option-btn,
+  .rocket-quiz-next-btn,
+  .rocket-quiz-secondary-btn {
+    min-block-size: 48px;
+    min-inline-size: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rocket-link-btn,
+  .rocket-ignite-btn,
+  .rocket-tool-btn,
+  .rocket-stage-speak-btn,
+  .rocket-stage-btn,
+  .rocket-mode-btn,
+  .rocket-equip-chip,
+  .rocket-experiment-btn,
+  .rocket-quiz-speak-btn,
+  .rocket-quiz-option-btn,
+  .rocket-quiz-next-btn {
+    transition: none;
+    animation: none;
+  }
+
+  .rocket-ignite-btn:hover,
+  .rocket-equip-chip:hover,
+  .rocket-experiment-btn:hover,
+  .rocket-quiz-option-btn:hover:not(:disabled) {
+    transform: none;
+  }
+}

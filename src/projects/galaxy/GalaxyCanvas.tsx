@@ -12,6 +12,8 @@ export interface GalaxyCanvasProps {
   experimentTriggerTick: number;
   onSelectLandmark: (landmarkId: string) => void;
   onPlayPulseTick?: () => void;
+  quizFeedback?: { targetId: string; correct: boolean; nonce: number } | null;
+  isQuizMode?: boolean;
 }
 
 interface BgStar {
@@ -37,6 +39,64 @@ interface ExperimentRuntime {
   id: string | null;
   startedAt: number;
   lastPulseCycle: number;
+}
+
+interface QuizBurstParticle {
+  targetId: string;
+  ox: number;
+  oy: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  size: number;
+  color: string;
+  shape: 'circle' | 'star';
+  spin: number;
+}
+
+interface QuizShockwave {
+  targetId: string;
+  life: number;
+  maxLife: number;
+  maxRadius: number;
+  color: string;
+}
+
+interface QuizStaticRing {
+  targetId: string;
+  correct: boolean;
+  startedAt: number;
+  durationMs: number;
+}
+
+function drawQuizStarShape(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outerR: number,
+  rotation: number,
+  color: string,
+  alpha: number
+): void {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(cx, cy);
+  ctx.rotate(rotation);
+  ctx.beginPath();
+  for (let i = 0; i < 8; i += 1) {
+    const r = i % 2 === 0 ? outerR : outerR * 0.36;
+    const a = (i * Math.PI) / 4;
+    if (i === 0) {
+      ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    } else {
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+  }
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
 }
 
 const HIT_RADIUS_PX = 28;
@@ -785,16 +845,28 @@ export function GalaxyCanvas({
   experimentTriggerTick,
   onSelectLandmark,
   onPlayPulseTick,
+  quizFeedback = null,
+  isQuizMode = false,
 }: GalaxyCanvasProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const offscreenRef = useRef<HTMLCanvasElement | null>(null);
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [reducedMotion, setReducedMotion] = useState<boolean>(false);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+    return false;
+  });
 
   const rotationRef = useRef<number>(0);
   const screenMapRef = useRef<Map<string, { sx: number; sy: number }>>(new Map());
+  const burstParticlesRef = useRef<QuizBurstParticle[]>([]);
+  const shockwavesRef = useRef<QuizShockwave[]>([]);
+  const feedbackRingRef = useRef<QuizStaticRing | null>(null);
+  const reducedMotionRef = useRef<boolean>(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
   const cameraRef = useRef<CameraState>({
     x: 0,
     y: 0,
@@ -892,6 +964,82 @@ export function GalaxyCanvas({
       expRuntimeRef.current.id = null;
     }
   }, [activeExperimentId, experimentTriggerTick]);
+
+  // 响应寻宝答对/答错星星粒子爆发特效（尊重 reducedMotion）
+  useEffect(() => {
+    burstParticlesRef.current = [];
+    shockwavesRef.current = [];
+    feedbackRingRef.current = null;
+    if (!isQuizMode || !quizFeedback) return;
+
+    const stage = containerRef.current;
+    const landmark = landmarks.find((item) => item.id === quizFeedback.targetId);
+    const point = screenMapRef.current.get(quizFeedback.targetId);
+    const margin = 36;
+    if (stage && landmark && point &&
+      (point.sx < margin || point.sx > stage.clientWidth - margin ||
+       point.sy < margin || point.sy > stage.clientHeight - margin)) {
+      // 从选项作答时，先让画布外的地标进入视野，再播放反馈。
+      const { wx, wy } = getLandmarkWorldCoords(landmark, rotationRef.current);
+      const cam = cameraRef.current;
+      cam.x = cam.targetX = wx;
+      cam.y = cam.targetY = wy;
+      cam.followId = landmark.id;
+    }
+
+    if (reducedMotionRef.current) {
+      feedbackRingRef.current = {
+        targetId: quizFeedback.targetId,
+        correct: quizFeedback.correct,
+        startedAt: performance.now(),
+        durationMs: quizFeedback.correct ? 1400 : 900,
+      };
+      return;
+    }
+
+    const isCorrect = quizFeedback.correct;
+    const colors = isCorrect
+      ? ['#FFB703', '#38BDF8', '#34D399', '#FDE047', '#F472B6']
+      : ['#FB7185', '#FBBF24'];
+    const count = isCorrect ? 36 : 12;
+
+    for (let i = 0; i < count; i += 1) {
+      const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+      const speed = isCorrect ? 42 + Math.random() * 96 : 24 + Math.random() * 38;
+      burstParticlesRef.current.push({
+        targetId: quizFeedback.targetId,
+        ox: 0,
+        oy: 0,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0,
+        maxLife: isCorrect ? 0.95 + Math.random() * 0.65 : 0.55 + Math.random() * 0.3,
+        size: isCorrect ? 4.8 + Math.random() * 4.2 : 3.4 + Math.random() * 1.4,
+        color: colors[i % colors.length],
+        shape: isCorrect ? (i % 3 === 0 ? 'circle' : 'star') : 'circle',
+        spin: (Math.random() - 0.5) * 4,
+      });
+    }
+
+    if (isCorrect) {
+      shockwavesRef.current.push(
+        {
+          targetId: quizFeedback.targetId,
+          life: 0,
+          maxLife: 0.75,
+          maxRadius: 68,
+          color: '#34D399',
+        },
+        {
+          targetId: quizFeedback.targetId,
+          life: 0,
+          maxLife: 0.95,
+          maxRadius: 92,
+          color: '#FFB703',
+        }
+      );
+    }
+  }, [isQuizMode, landmarks, quizFeedback]);
 
   // 预生成离屏高清银河盘面并建立主动画循环
   useEffect(() => {
@@ -1073,6 +1221,88 @@ export function GalaxyCanvas({
         );
       }
 
+      // 7. 绘制寻宝答对/答错星星粒子爆发特效或减弱动效静态提示环
+      if (reduceMotion) {
+        burstParticlesRef.current = [];
+        shockwavesRef.current = [];
+        const ring = feedbackRingRef.current;
+        if (ring) {
+          if (now - ring.startedAt < ring.durationMs) {
+            const origin = screenMap.get(ring.targetId) ?? centerScreen;
+            ctx.save();
+            ctx.strokeStyle = ring.correct ? '#34D399' : '#FB7185';
+            ctx.lineWidth = 3;
+            ctx.globalAlpha = 0.88;
+            ctx.beginPath();
+            ctx.arc(origin.sx, origin.sy, ring.correct ? 32 : 28, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            feedbackRingRef.current = null;
+          }
+        }
+      } else {
+        if (shockwavesRef.current.length > 0) {
+          const activeWaves: QuizShockwave[] = [];
+          for (const wave of shockwavesRef.current) {
+            wave.life += dt;
+            if (wave.life < wave.maxLife) {
+              const progress = wave.life / wave.maxLife;
+              const origin = screenMap.get(wave.targetId) ?? centerScreen;
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, 1 - progress) * 0.85;
+              ctx.strokeStyle = wave.color;
+              ctx.lineWidth = 2.6 * (1 - progress * 0.5);
+              ctx.beginPath();
+              ctx.arc(origin.sx, origin.sy, 16 + progress * wave.maxRadius, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+              activeWaves.push(wave);
+            }
+          }
+          shockwavesRef.current = activeWaves;
+        }
+
+        if (burstParticlesRef.current.length > 0) {
+          const activeParticles: QuizBurstParticle[] = [];
+          const dragDecay = Math.pow(0.985, dt * 60);
+          for (const p of burstParticlesRef.current) {
+            p.life += dt;
+            if (p.life < p.maxLife) {
+              p.ox += p.vx * dt;
+              p.oy += p.vy * dt;
+              p.vx *= dragDecay;
+              p.vy *= dragDecay;
+              const origin = screenMap.get(p.targetId) ?? centerScreen;
+              const alpha = Math.max(0, 1 - p.life / p.maxLife);
+              const px = origin.sx + p.ox;
+              const py = origin.sy + p.oy;
+              if (p.shape === 'star') {
+                drawQuizStarShape(
+                  ctx,
+                  px,
+                  py,
+                  p.size,
+                  p.life * p.spin,
+                  p.color,
+                  alpha
+                );
+              } else {
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(px, py, p.size * 0.72, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+              }
+              activeParticles.push(p);
+            }
+          }
+          burstParticlesRef.current = activeParticles;
+        }
+      }
+
       rafId = requestAnimationFrame(renderFrame);
     };
 
@@ -1195,23 +1425,7 @@ export function GalaxyCanvas({
   };
 
   return (
-    <div
-      ref={containerRef}
-      className="galaxy-canvas-stage"
-      data-testid="galaxy-canvas-stage"
-    >
-      <canvas
-        ref={canvasRef}
-        className={`galaxy-canvas ${hoveredId ? 'is-hover-landmark' : ''}`}
-        aria-label="银河系互动星空图，可以点击奇观地标或拖动探索"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onPointerLeave={() => setHoveredId(null)}
-        onWheel={handleWheel}
-      />
-
+    <div className="galaxy-canvas-card">
       <div className="galaxy-canvas-toolbar" role="toolbar" aria-label="星空视角控制">
         <button
           type="button"
@@ -1244,6 +1458,30 @@ export function GalaxyCanvas({
         >
           看银河全景
         </button>
+      </div>
+
+      <div
+        ref={containerRef}
+        className="galaxy-canvas-stage"
+        data-testid="galaxy-canvas-stage"
+      >
+        <canvas
+          ref={canvasRef}
+          className={`galaxy-canvas ${hoveredId ? 'is-hover-landmark' : ''}`}
+          aria-label="银河系互动星空图，可以点击奇观地标或拖动探索"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onPointerLeave={() => setHoveredId(null)}
+          onWheel={handleWheel}
+        />
+
+        {isQuizMode && (
+          <div className="galaxy-canvas-overlay-tip" role="status">
+            🎯 寻宝模式：可以直接在银河星图上点击奇观图标，或点右侧带图标的大按钮回答！
+          </div>
+        )}
       </div>
     </div>
   );

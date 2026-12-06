@@ -12,6 +12,7 @@ import {
   useExplorerProgress,
 } from '../../services/progressService';
 import type {
+  ExplorationTarget,
   GalaxyLandmark,
   GuideStepInfo,
   GuidedExplorerHandle,
@@ -29,6 +30,7 @@ import {
 import './galaxy.css';
 
 export interface GalaxyExplorerProps {
+  passportTarget?: ExplorationTarget | null;
   onBackHome?: () => void;
   onSwitchToSolar?: () => void;
   guideRef?: React.Ref<GuidedExplorerHandle>;
@@ -40,6 +42,10 @@ export {
   GALAXY_SCALE_STEPS,
   GALAXY_QUIZZES,
 } from './galaxyData';
+export {
+  GalaxyLandmarkIcon,
+  type GalaxyLandmarkIconProps,
+} from './GalaxyLandmarkIcon';
 
 const EXPERIMENT_SFX_MAP: Record<string, SoundEffectType> = {
   'black-hole': 'blackhole',
@@ -76,6 +82,7 @@ function getTourIndexForLandmark(landmarkId: string): number {
 }
 
 export function GalaxyExplorer({
+  passportTarget,
   onBackHome,
   onSwitchToSolar,
   guideRef,
@@ -99,6 +106,12 @@ export function GalaxyExplorer({
   const [quizStatus, setQuizStatus] = useState<'idle' | 'correct' | 'wrong'>(
     'idle'
   );
+  const [quizMessage, setQuizMessage] = useState<string>('');
+  const [quizFeedback, setQuizFeedback] = useState<{
+    targetId: string;
+    correct: boolean;
+    nonce: number;
+  } | null>(null);
   const [quizSelectedOptionId, setQuizSelectedOptionId] = useState<
     string | null
   >(null);
@@ -109,6 +122,7 @@ export function GalaxyExplorer({
   const [landmarkActivities, setLandmarkActivities] = useState<Record<string, LandmarkActivities>>({});
 
   const experimentTimerRef = useRef<number | null>(null);
+  const celebrateTimerRef = useRef<number | null>(null);
   const lastReportedGuideRef = useRef<string>('');
   const onGuideStepChangeRef = useRef(onGuideStepChange);
   onGuideStepChangeRef.current = onGuideStepChange;
@@ -174,6 +188,10 @@ export function GalaxyExplorer({
       if (experimentTimerRef.current !== null) {
         window.clearTimeout(experimentTimerRef.current);
       }
+      if (celebrateTimerRef.current !== null) {
+        window.clearTimeout(celebrateTimerRef.current);
+      }
+      audioService.stopSpeech();
     };
   }, [unlockLandmarkBadge]);
 
@@ -193,6 +211,13 @@ export function GalaxyExplorer({
     [unlockLandmarkBadge]
   );
 
+  useEffect(() => {
+    if (!passportTarget) return;
+    setPanelMode('explore');
+    setQuizFeedback(null);
+    selectAndSyncLandmark(passportTarget.id, { silent: true });
+  }, [passportTarget, selectAndSyncLandmark]);
+
   const handleSelectLandmark = useCallback(
     (landmarkId: string) => {
       selectAndSyncLandmark(landmarkId);
@@ -206,24 +231,49 @@ export function GalaxyExplorer({
       if (!currentQuiz || quizStatus === 'correct') {
         return;
       }
+      const targetLandmark = GALAXY_LANDMARKS.find(
+        (item) => item.id === currentQuiz.targetId
+      );
+      const pickedLandmark = GALAXY_LANDMARKS.find(
+        (item) => item.id === optionId
+      );
+
       setQuizSelectedOptionId(optionId);
       if (optionId === currentQuiz.targetId) {
         setQuizStatus('correct');
+        setQuizMessage(currentQuiz.successSpeechZh);
+        setQuizFeedback((prev) => ({
+          targetId: optionId,
+          correct: true,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
         progressService.markQuizCompleted(currentQuiz.id);
-        const targetLandmark = GALAXY_LANDMARKS.find(
-          (item) => item.id === optionId
-        );
         if (targetLandmark) {
           setSelectedLandmarkId(targetLandmark.id);
           unlockLandmarkBadge(targetLandmark);
         }
-        const isFinal = currentQuizIndex >= GALAXY_QUIZZES.length - 1;
-        audioService.playSfx(isFinal ? 'celebrate' : 'quizRight');
+        audioService.playSfx('quizRight');
+        if (celebrateTimerRef.current !== null) {
+          window.clearTimeout(celebrateTimerRef.current);
+        }
+        celebrateTimerRef.current = window.setTimeout(() => {
+          audioService.playSfx('celebrate');
+          celebrateTimerRef.current = null;
+        }, 180);
         audioService.speakZh(currentQuiz.successSpeechZh);
       } else {
         setQuizStatus('wrong');
+        const hintMsg = `你点的是${pickedLandmark?.term.zh ?? '这个奇观'}哦，再找一找提示：${
+          targetLandmark?.shortTitle ?? '去星图上看一看吧'
+        }！`;
+        setQuizMessage(hintMsg);
+        setQuizFeedback((prev) => ({
+          targetId: optionId,
+          correct: false,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
         audioService.playSfx('quizTryAgain');
-        audioService.speakZh('差一点点就答对啦，再去星图上找一找吧！');
+        audioService.speakZh(hintMsg);
       }
     },
     [currentQuizIndex, quizStatus, unlockLandmarkBadge]
@@ -323,8 +373,18 @@ export function GalaxyExplorer({
 
   const handleChangePanelMode = useCallback((mode: 'explore' | 'quiz') => {
     setPanelMode(mode);
+    setQuizFeedback(null);
+    if (celebrateTimerRef.current !== null) {
+      window.clearTimeout(celebrateTimerRef.current);
+      celebrateTimerRef.current = null;
+    }
     audioService.playSfx('tap');
     if (mode === 'quiz') {
+      if (experimentTimerRef.current !== null) {
+        window.clearTimeout(experimentTimerRef.current);
+        experimentTimerRef.current = null;
+      }
+      setActiveExperimentId(null);
       const quiz = GALAXY_QUIZZES[currentQuizIndex] ?? GALAXY_QUIZZES[0];
       if (quiz) {
         audioService.speakZh(quiz.questionZh);
@@ -338,9 +398,15 @@ export function GalaxyExplorer({
   }, []);
 
   const handleNextQuiz = useCallback(() => {
+    if (celebrateTimerRef.current !== null) {
+      window.clearTimeout(celebrateTimerRef.current);
+      celebrateTimerRef.current = null;
+    }
     const nextIdx = Math.min(GALAXY_QUIZZES.length - 1, currentQuizIndex + 1);
     setCurrentQuizIndex(nextIdx);
     setQuizStatus('idle');
+    setQuizMessage('');
+    setQuizFeedback(null);
     setQuizSelectedOptionId(null);
     audioService.playSfx('tap');
     const nextQuiz = GALAXY_QUIZZES[nextIdx];
@@ -350,8 +416,14 @@ export function GalaxyExplorer({
   }, [currentQuizIndex]);
 
   const handleRestartQuizzes = useCallback(() => {
+    if (celebrateTimerRef.current !== null) {
+      window.clearTimeout(celebrateTimerRef.current);
+      celebrateTimerRef.current = null;
+    }
     setCurrentQuizIndex(0);
     setQuizStatus('idle');
+    setQuizMessage('');
+    setQuizFeedback(null);
     setQuizSelectedOptionId(null);
     audioService.playSfx('tap');
     const firstQuiz = GALAXY_QUIZZES[0];
@@ -645,6 +717,8 @@ export function GalaxyExplorer({
             experimentTriggerTick={experimentTriggerTick}
             onSelectLandmark={handleCanvasLandmarkClick}
             onPlayPulseTick={handlePlayPulseTick}
+            quizFeedback={quizFeedback}
+            isQuizMode={panelMode === 'quiz'}
           />
 
           <GalaxyScaleBar
@@ -670,6 +744,7 @@ export function GalaxyExplorer({
           onChangePanelMode={handleChangePanelMode}
           currentQuizIndex={currentQuizIndex}
           quizStatus={quizStatus}
+          quizMessage={quizMessage}
           quizSelectedOptionId={quizSelectedOptionId}
           completedQuizIds={progress.completedQuizzes}
           onSpeakQuiz={handleSpeakQuiz}

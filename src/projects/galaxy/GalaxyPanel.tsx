@@ -1,6 +1,8 @@
 import React from 'react';
 import { BilingualCard } from '../../components/BilingualCard';
+import { InteractiveFactsList } from '../../components/InteractiveFactsList';
 import type { GalaxyLandmark, SpaceQuizItem } from '../../types/space';
+import { GalaxyLandmarkIcon } from './GalaxyLandmarkIcon';
 
 export type GalaxyPanelGuideTarget =
   | { kind: 'bilingual'; action: 'speak-story' | 'speak-en' | 'speak-follow' }
@@ -25,6 +27,7 @@ export interface GalaxyPanelProps {
   onChangePanelMode: (mode: 'explore' | 'quiz') => void;
   currentQuizIndex: number;
   quizStatus: 'idle' | 'correct' | 'wrong';
+  quizMessage?: string;
   quizSelectedOptionId: string | null;
   completedQuizIds: Record<string, boolean>;
   onSpeakQuiz: (quiz: SpaceQuizItem) => void;
@@ -47,6 +50,7 @@ export function GalaxyPanel({
   onChangePanelMode,
   currentQuizIndex,
   quizStatus,
+  quizMessage = '',
   quizSelectedOptionId,
   completedQuizIds,
   onSpeakQuiz,
@@ -116,10 +120,10 @@ export function GalaxyPanel({
                   data-guide-active={isGuidedChip ? 'true' : undefined}
                   onClick={() => onSelectLandmark(item.id)}
                 >
-                  <span
-                    className="galaxy-landmark-dot"
-                    style={{ backgroundColor: item.color }}
-                    aria-hidden="true"
+                  <GalaxyLandmarkIcon
+                    landmarkId={item.id}
+                    color={item.color}
+                    size={26}
                   />
                   <span>{item.term.zh}</span>
                   {isUnlocked && (
@@ -173,22 +177,14 @@ export function GalaxyPanel({
             )}
           </section>
 
-          <section
-            className="galaxy-panel-section"
-            aria-labelledby="galaxy-facts-heading"
-          >
-            <h3 id="galaxy-facts-heading" className="galaxy-section-title">
-              宇宙小百科
-            </h3>
-            <dl className="galaxy-facts-list">
-              {selectedLandmark.facts.map((fact) => (
-                <div key={fact.label} className="galaxy-fact-row">
-                  <dt className="galaxy-fact-label">{fact.label}</dt>
-                  <dd className="galaxy-fact-value">{fact.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
+          <div className="galaxy-panel-section">
+            <InteractiveFactsList
+              subjectZh={selectedLandmark.term.zh}
+              titleZh="🔭 宇宙小百科（点一点听秘密）"
+              facts={selectedLandmark.facts}
+              accentColor={selectedLandmark.color}
+            />
+          </div>
         </div>
       ) : (
         <div className="galaxy-quiz-body" aria-live="polite">
@@ -221,28 +217,32 @@ export function GalaxyPanel({
               }
               const isChosen = quizSelectedOptionId === optId;
               const isCorrectChoice =
-                isChosen && quizStatus === 'correct';
+                quizStatus === 'correct' &&
+                (isChosen || optId === currentQuiz.targetId);
               const isWrongChoice = isChosen && quizStatus === 'wrong';
 
               return (
                 <button
                   key={optId}
                   type="button"
+                  disabled={quizStatus === 'correct'}
                   className={`galaxy-quiz-option-btn ${
                     isCorrectChoice ? 'is-correct' : ''
                   } ${isWrongChoice ? 'is-wrong' : ''}`}
                   onClick={() => onSubmitQuizAnswer(optId)}
                 >
-                  <span
-                    className="galaxy-landmark-dot"
-                    style={{ backgroundColor: optionLandmark.color }}
-                    aria-hidden="true"
+                  <GalaxyLandmarkIcon
+                    landmarkId={optionLandmark.id}
+                    color={optionLandmark.color}
+                    size={32}
                   />
-                  <span className="galaxy-quiz-option-zh">
-                    {optionLandmark.term.zh}
-                  </span>
-                  <span className="galaxy-quiz-option-en">
-                    {optionLandmark.term.en}
+                  <span className="galaxy-quiz-option-text">
+                    <span className="galaxy-quiz-option-zh">
+                      {optionLandmark.term.zh}
+                    </span>
+                    <span className="galaxy-quiz-option-en">
+                      {optionLandmark.term.en}
+                    </span>
                   </span>
                 </button>
               );
@@ -250,8 +250,8 @@ export function GalaxyPanel({
           </div>
 
           {quizStatus === 'correct' && (
-            <div className="galaxy-quiz-feedback is-correct">
-              <p>{currentQuiz.successSpeechZh}</p>
+            <div className="galaxy-quiz-feedback is-correct" role="status">
+              <p>{quizMessage || currentQuiz.successSpeechZh}</p>
               <div className="galaxy-quiz-next-actions">
                 {!isLastQuiz ? (
                   <button
@@ -290,9 +290,10 @@ export function GalaxyPanel({
           )}
 
           {quizStatus === 'wrong' && (
-            <div className="galaxy-quiz-feedback is-wrong">
+            <div className="galaxy-quiz-feedback is-wrong" role="status">
               <p>
-                差一点点就答对啦！提示：去星图上看一看闪亮图标，再选一次试试！
+                {quizMessage ||
+                  '差一点点就答对啦！提示：去星图上看一看闪亮图标，再选一次试试！'}
               </p>
             </div>
           )}

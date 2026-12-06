@@ -10,13 +10,17 @@ export type SoundEffectType =
   | 'pulsar'
   | 'nebula'
   | 'quizRight'
-  | 'quizTryAgain';
+  | 'quizTryAgain'
+  | 'countdown'
+  | 'docking'
+  | 'parachute';
 
 export interface SpeechState {
   muted: boolean;
   speaking: boolean;
   currentText: string;
   currentLang: 'zh' | 'en' | null;
+  source: string | null;
   speechSupported: boolean;
   audioSupported: boolean;
 }
@@ -51,6 +55,7 @@ let state: SpeechState = {
   speaking: false,
   currentText: '',
   currentLang: null,
+  source: null,
   speechSupported: isSpeechSupported(),
   audioSupported: getAudioContextCtor() !== null,
 };
@@ -59,6 +64,7 @@ const listeners = new Set<Listener>();
 let audioCtx: AudioContext | null = null;
 let speechSessionId = 0;
 let fallbackTimerId: ReturnType<typeof setTimeout> | null = null;
+const idleSpeech = { speaking: false, currentText: '', currentLang: null, source: null };
 const SPEECH_START_TIMEOUT_MS = 5000;
 const SPEECH_STALL_TIMEOUT_MS = 60000;
 
@@ -226,6 +232,23 @@ const SFX_SEQUENCES: Record<Exclude<SoundEffectType, 'rocket'>, ToneSpec[]> = {
     { freq: 392.0, startOffset: 0, duration: 0.12, type: 'sine', peakGain: 0.12 },
     { freq: 329.63, startOffset: 0.11, duration: 0.16, type: 'sine', peakGain: 0.11 },
   ],
+  countdown: [
+    { freq: 587.33, startOffset: 0, duration: 0.08, type: 'triangle', peakGain: 0.14 },
+    { freq: 587.33, startOffset: 0.22, duration: 0.08, type: 'triangle', peakGain: 0.14 },
+    { freq: 587.33, startOffset: 0.44, duration: 0.08, type: 'triangle', peakGain: 0.14 },
+    { freq: 880.0, startOffset: 0.66, duration: 0.16, type: 'sine', peakGain: 0.17 },
+    { freq: 110.0, endFreq: 75.0, startOffset: 0.68, duration: 0.45, type: 'sawtooth', peakGain: 0.1 },
+  ],
+  docking: [
+    { freq: 440.0, startOffset: 0, duration: 0.09, type: 'triangle', peakGain: 0.13 },
+    { freq: 659.25, startOffset: 0.09, duration: 0.12, type: 'sine', peakGain: 0.15 },
+    { freq: 880.0, startOffset: 0.18, duration: 0.16, type: 'sine', peakGain: 0.12 },
+  ],
+  parachute: [
+    { freq: 523.25, endFreq: 783.99, startOffset: 0, duration: 0.16, type: 'sine', peakGain: 0.12 },
+    { freq: 783.99, endFreq: 523.25, startOffset: 0.18, duration: 0.28, type: 'sine', peakGain: 0.11 },
+    { freq: 659.25, endFreq: 440.0, startOffset: 0.34, duration: 0.3, type: 'triangle', peakGain: 0.09 },
+  ],
 };
 
 function speakUtterance(
@@ -234,6 +257,7 @@ function speakUtterance(
   rate: number,
   pitch: number,
   sessionId: number,
+  source?: string,
   onComplete?: () => void,
 ): void {
   const trimmed = text.trim();
@@ -242,7 +266,7 @@ function speakUtterance(
   const synth = getSynth();
   if (!synth) {
     // 非语音环境下不抛错也不让状态卡在 speaking: true
-    updateState({ speaking: false, currentText: '', currentLang: null });
+    updateState(idleSpeech);
     return;
   }
 
@@ -256,6 +280,7 @@ function speakUtterance(
     speaking: true,
     currentText: trimmed,
     currentLang: lang,
+    source: source ?? null,
   });
 
   try {
@@ -284,7 +309,7 @@ function speakUtterance(
       if (runCallback && onComplete && !state.muted) {
         onComplete();
       } else {
-        updateState({ speaking: false, currentText: '', currentLang: null });
+        updateState(idleSpeech);
       }
     };
 
@@ -313,7 +338,7 @@ function speakUtterance(
   } catch {
     clearFallbackTimer();
     if (sessionId === speechSessionId) {
-      updateState({ speaking: false, currentText: '', currentLang: null });
+      updateState(idleSpeech);
     }
   }
 }
@@ -344,10 +369,8 @@ export const audioService = {
         }
       }
       updateState({
+        ...idleSpeech,
         muted: true,
-        speaking: false,
-        currentText: '',
-        currentLang: null,
       });
     } else {
       updateState({ muted: false });
@@ -370,35 +393,31 @@ export const audioService = {
       }
     }
     if (state.speaking || state.currentText !== '' || state.currentLang !== null) {
-      updateState({
-        speaking: false,
-        currentText: '',
-        currentLang: null,
-      });
+      updateState(idleSpeech);
     }
   },
 
-  speakZh(text: string): void {
+  speakZh(text: string, source?: string): void {
     if (state.muted || !text.trim()) return;
     speechSessionId += 1;
-    speakUtterance(text, 'zh', 0.96, 1.08, speechSessionId);
+    speakUtterance(text, 'zh', 0.96, 1.08, speechSessionId, source);
   },
 
-  speakEnWord(word: string, slow = true): void {
+  speakEnWord(word: string, slow = true, source?: string): void {
     if (state.muted || !word.trim()) return;
     speechSessionId += 1;
     const rate = slow ? 0.78 : 0.88;
-    speakUtterance(word, 'en', rate, 1.04, speechSessionId);
+    speakUtterance(word, 'en', rate, 1.04, speechSessionId, source);
   },
 
-  speakFollowAlong(zh: string, en: string): void {
+  speakFollowAlong(zh: string, en: string, source?: string): void {
     if (state.muted) return;
     const cleanZh = zh.trim();
     const cleanEn = en.trim();
     if (!cleanZh && !cleanEn) return;
 
     if (!cleanZh) {
-      this.speakEnWord(cleanEn, true);
+      this.speakEnWord(cleanEn, true, source);
       return;
     }
 
@@ -406,12 +425,12 @@ export const audioService = {
     const currentSession = speechSessionId;
     const prompt = cleanZh.startsWith('跟我一起念') ? cleanZh : `跟我一起念：${cleanZh}`;
 
-    speakUtterance(prompt, 'zh', 0.96, 1.08, currentSession, () => {
+    speakUtterance(prompt, 'zh', 0.96, 1.08, currentSession, source, () => {
       if (currentSession !== speechSessionId || state.muted || !cleanEn) {
-        updateState({ speaking: false, currentText: '', currentLang: null });
+        updateState(idleSpeech);
         return;
       }
-      speakUtterance(cleanEn, 'en', 0.78, 1.04, currentSession);
+      speakUtterance(cleanEn, 'en', 0.78, 1.04, currentSession, source);
     });
   },
 

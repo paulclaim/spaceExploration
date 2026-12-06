@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { BilingualTerm } from '../types/space';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import type { BilingualTerm, SpaceModuleId } from '../types/space';
 import { audioService, useAudioState } from '../services/audioService';
 import { progressService, useExplorerProgress } from '../services/progressService';
 
@@ -7,7 +7,7 @@ export type BilingualCardAction = 'speak-story' | 'speak-en' | 'speak-follow';
 
 export interface BilingualCardProps {
   badgeId: string;
-  project: 'solar' | 'galaxy';
+  project: SpaceModuleId;
   term: BilingualTerm;
   shortTitle: string;
   storyZh: string;
@@ -30,6 +30,10 @@ export function BilingualCard({
   const progress = useExplorerProgress();
   const [starPopKey, setStarPopKey] = useState(0);
   const [feedbackMessage, setFeedbackMessage] = useState('');
+  const cardId = useId();
+  const storySource = `${cardId}:${badgeId}:story`;
+  const wordSource = `${cardId}:${badgeId}:word`;
+  const followSource = `${cardId}:${badgeId}:follow`;
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const badgeRecord = progress.badges[badgeId];
@@ -87,7 +91,7 @@ export function BilingualCard({
       return;
     }
     audioService.playSfx('tap');
-    audioService.speakZh(`${term.zh}，${shortTitle}。${storyZh} 记忆口诀：${term.memoryTip}`);
+    audioService.speakZh(`${term.zh}，${shortTitle}。${storyZh} 记忆口诀：${term.memoryTip}`, storySource);
     showTemporaryFeedback('正在为你朗读中文太空故事。', false);
   };
 
@@ -109,7 +113,7 @@ export function BilingualCard({
     }
 
     audioService.playSfx('sparkle');
-    audioService.speakEnWord(term.en, false);
+    audioService.speakEnWord(term.en, false, wordSource);
     showTemporaryFeedback(`太棒啦！${term.en} 小星星点亮一次！`, true);
   };
 
@@ -131,7 +135,7 @@ export function BilingualCard({
     }
 
     audioService.playSfx('sparkle');
-    audioService.speakFollowAlong(term.zh, term.en);
+    audioService.speakFollowAlong(term.zh, term.en, followSource);
     showTemporaryFeedback(`跟着慢慢念：${term.en}，获得一颗学习小星星！`, true);
   };
 
@@ -174,7 +178,9 @@ export function BilingualCard({
       <div className="bilingual-audio-actions">
         <button
           type="button"
-          className="bilingual-audio-btn bilingual-audio-btn--zh"
+          className={`bilingual-audio-btn bilingual-audio-btn--zh${
+            audioState.source === storySource ? ' is-speaking' : ''
+          }`}
           data-guide-active={activeGuideTarget === 'speak-story' ? 'true' : undefined}
           onClick={handleSpeakStory}
         >
@@ -184,7 +190,9 @@ export function BilingualCard({
 
         <button
           type="button"
-          className="bilingual-audio-btn bilingual-audio-btn--en"
+          className={`bilingual-audio-btn bilingual-audio-btn--en${
+            audioState.source === wordSource ? ' is-speaking' : ''
+          }`}
           data-guide-active={activeGuideTarget === 'speak-en' ? 'true' : undefined}
           onClick={handleSpeakEnglish}
         >
@@ -194,7 +202,9 @@ export function BilingualCard({
 
         <button
           type="button"
-          className="bilingual-audio-btn bilingual-audio-btn--slow"
+          className={`bilingual-audio-btn bilingual-audio-btn--slow${
+            audioState.source === followSource ? ' is-speaking' : ''
+          }`}
           data-guide-active={activeGuideTarget === 'speak-follow' ? 'true' : undefined}
           onClick={handleFollowAlong}
         >

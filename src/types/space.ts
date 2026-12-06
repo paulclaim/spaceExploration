@@ -1,4 +1,10 @@
-export type ProjectId = 'home' | 'solar' | 'galaxy';
+export type ProjectId = 'home' | 'rocket' | 'solar' | 'galaxy';
+export type SpaceModuleId = Exclude<ProjectId, 'home'>;
+
+export interface ExplorationTarget {
+  id: string;
+  zh: string;
+}
 
 export interface BilingualTerm {
   zh: string;
@@ -63,7 +69,7 @@ export interface GalaxyLandmark {
 
 export interface SpaceQuizItem {
   id: string;
-  project: 'solar' | 'galaxy';
+  project: SpaceModuleId;
   questionZh: string;
   targetId: string;
   options: string[];
@@ -72,13 +78,37 @@ export interface SpaceQuizItem {
 
 export interface BadgeRecord {
   id: string;
-  project: 'solar' | 'galaxy';
+  project: SpaceModuleId;
   zh: string;
   pinyin: string;
   en: string;
   color: string;
   learnedEnCount: number;
   unlockedAt: number;
+}
+
+export interface RocketStageStep {
+  id: 'liftoff' | 'orbit' | 'landing' | 'return';
+  stepNumber: number;
+  titleZh: string;
+  enWord: string;
+  pinyin: string;
+  analogyZh: string;
+  cameraZone: 'pad' | 'orbit' | 'deep' | 'reentry';
+  focusTargetId: string;
+}
+
+export interface RocketEquipment {
+  id: string;
+  zone: 'pad' | 'orbit' | 'deep' | 'reentry';
+  term: BilingualTerm;
+  shortTitle: string;
+  storyZh: string;
+  primaryColor: string;
+  accentColor: string;
+  position: { x: number; y: number };
+  facts: [FunFactMetric, FunFactMetric, FunFactMetric];
+  experiment: InteractiveActionSpec;
 }
 
 export interface GuideStepInfo {

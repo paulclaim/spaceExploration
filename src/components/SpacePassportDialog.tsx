@@ -1,20 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
-import type { GalaxyLandmark, SolarBody } from '../types/space';
+import type {
+  ExplorationTarget,
+  GalaxyLandmark,
+  RocketEquipment,
+  SolarBody,
+  SpaceModuleId,
+} from '../types/space';
 import { audioService } from '../services/audioService';
 import { progressService, useExplorerProgress } from '../services/progressService';
+import { RocketEquipIcon } from '../projects/rocket/RocketExplorer';
+import { PlanetThumbIcon } from '../projects/solar/SolarExplorer';
+import { GalaxyLandmarkIcon } from '../projects/galaxy/GalaxyExplorer';
+import {
+  buildRankPraiseSpeech,
+  getAstronautRank,
+} from '../utils/astronautRank';
 
 export interface SpacePassportDialogProps {
   open: boolean;
   onClose: () => void;
+  rocketEquipments: RocketEquipment[];
   solarBodies: SolarBody[];
   galaxyLandmarks: GalaxyLandmark[];
+  onJumpToProject?: (project: SpaceModuleId, target: ExplorationTarget) => void;
 }
 
 export function SpacePassportDialog({
   open,
   onClose,
+  rocketEquipments,
   solarBodies,
   galaxyLandmarks,
+  onJumpToProject,
 }: SpacePassportDialogProps): React.JSX.Element {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const pointerStartedOutsideRef = useRef(false);
@@ -22,10 +39,25 @@ export function SpacePassportDialog({
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const progress = useExplorerProgress();
 
-  const solarUnlockedCount = solarBodies.filter((body) => Boolean(progress.badges[body.id])).length;
-  const galaxyUnlockedCount = galaxyLandmarks.filter((lm) => Boolean(progress.badges[lm.id])).length;
-  const totalUnlockedCount = solarUnlockedCount + galaxyUnlockedCount;
-  const totalBadges = solarBodies.length + galaxyLandmarks.length;
+  const rocketUnlockedCount = rocketEquipments.filter((eq) =>
+    Boolean(progress.badges[eq.id])
+  ).length;
+  const solarUnlockedCount = solarBodies.filter((body) =>
+    Boolean(progress.badges[body.id])
+  ).length;
+  const galaxyUnlockedCount = galaxyLandmarks.filter((lm) =>
+    Boolean(progress.badges[lm.id])
+  ).length;
+  const totalUnlockedCount =
+    rocketUnlockedCount + solarUnlockedCount + galaxyUnlockedCount;
+  const totalBadges =
+    rocketEquipments.length + solarBodies.length + galaxyLandmarks.length;
+
+  const rank = getAstronautRank(totalUnlockedCount, totalBadges);
+  const remainingToNext =
+    rank.nextRankBadges !== null
+      ? Math.max(1, rank.nextRankBadges - totalUnlockedCount)
+      : 0;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -50,7 +82,10 @@ export function SpacePassportDialog({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype) {
+    if (
+      typeof HTMLDialogElement !== 'undefined' &&
+      'closedBy' in HTMLDialogElement.prototype
+    ) {
       return;
     }
 
@@ -71,7 +106,10 @@ export function SpacePassportDialog({
 
     const handlePointerUp = (event: PointerEvent): void => {
       if (!dialog.open) return;
-      if (pointerStartedOutsideRef.current && isOutsideDialog(event.clientX, event.clientY)) {
+      if (
+        pointerStartedOutsideRef.current &&
+        isOutsideDialog(event.clientX, event.clientY)
+      ) {
         dialog.close();
       }
       pointerStartedOutsideRef.current = false;
@@ -93,7 +131,7 @@ export function SpacePassportDialog({
 
   const handleBadgeSpeak = (
     id: string,
-    project: 'solar' | 'galaxy',
+    project: SpaceModuleId,
     zh: string,
     pinyin: string,
     en: string,
@@ -102,6 +140,28 @@ export function SpacePassportDialog({
     audioService.playSfx('sparkle');
     audioService.speakFollowAlong(zh, en);
     progressService.recordEnglishRead({ id, project, zh, pinyin, en, color });
+  };
+
+  const handleSpeakRankAward = (): void => {
+    audioService.playSfx('celebrate');
+    audioService.speakZh(
+      buildRankPraiseSpeech(
+        totalUnlockedCount,
+        totalBadges,
+        progress.totalEnglishReads
+      )
+    );
+  };
+
+  const handleJumpMissing = (
+    project: SpaceModuleId,
+    targetId: string,
+    targetZh: string
+  ): void => {
+    if (!onJumpToProject) return;
+    audioService.playSfx('rocket');
+    dialogRef.current?.close();
+    onJumpToProject(project, { id: targetId, zh: targetZh });
   };
 
   const handleResetClick = (): void => {
@@ -146,7 +206,7 @@ export function SpacePassportDialog({
               小小宇航员太空护照
             </h1>
             <p className="passport-summary-text">
-              点击已经点亮的太空徽章，可以再听一遍中英文发音哦。
+              点击已点亮徽章再听中英文发音，点击未解锁徽章剪影就能直接出发寻找它！
             </p>
           </div>
 
@@ -159,6 +219,43 @@ export function SpacePassportDialog({
             ✕ 关闭
           </button>
         </header>
+
+        <section className="passport-rank-card" aria-label="宇航员头衔与嘉奖">
+          <div className="passport-rank-identity">
+            <span
+              className="passport-rank-emblem"
+              style={{
+                borderColor: rank.badgeColor,
+                backgroundColor: `${rank.badgeColor}22`,
+              }}
+              aria-hidden="true"
+            >
+              {rank.icon}
+            </span>
+            <div className="passport-rank-copy">
+              <div className="passport-rank-title-row">
+                <span className="passport-rank-zh">{rank.titleZh}</span>
+                <span className="passport-rank-en" lang="en">
+                  {rank.titleEn}
+                </span>
+              </div>
+              <p className="passport-rank-next">
+                {rank.nextTitleZh
+                  ? `再集齐 ${remainingToNext} 枚徽章就能晋升为「${rank.nextTitleZh}」啦！`
+                  : '太厉害了，你已经是全宇宙最高荣誉指挥官！'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="passport-rank-btn"
+            onClick={handleSpeakRankAward}
+          >
+            <span aria-hidden="true">🔊</span>
+            <span>听嘉奖广播</span>
+          </button>
+        </section>
 
         <div className="passport-stats-banner">
           <div className="passport-stat-item">
@@ -174,6 +271,90 @@ export function SpacePassportDialog({
             </span>
           </div>
         </div>
+
+        <section className="passport-section" aria-labelledby="passport-rocket-heading">
+          <h2 id="passport-rocket-heading" className="passport-section-title">
+            发射大火箭徽章（{rocketUnlockedCount} / {rocketEquipments.length} 枚）
+          </h2>
+
+          <div className="passport-badge-grid">
+            {rocketEquipments.map((eq) => {
+              const unlocked = progress.badges[eq.id];
+              if (unlocked) {
+                return (
+                  <button
+                    key={eq.id}
+                    type="button"
+                    className="passport-badge-tile passport-badge-tile--unlocked"
+                    onClick={() =>
+                      handleBadgeSpeak(
+                        eq.id,
+                        'rocket',
+                        eq.term.zh,
+                        eq.term.pinyin,
+                        eq.term.en,
+                        eq.primaryColor
+                      )
+                    }
+                    aria-label={`朗读火箭航天徽章 ${eq.term.zh} ${eq.term.en}`}
+                  >
+                    <RocketEquipIcon
+                      equipmentId={eq.id}
+                      primaryColor={eq.primaryColor}
+                      accentColor={eq.accentColor}
+                      size={38}
+                    />
+                    <span className="passport-badge-zh">{eq.term.zh}</span>
+                    <span className="passport-badge-en" lang="en">
+                      {eq.term.en}
+                    </span>
+                    <span className="passport-badge-hint tabular-count">
+                      已跟读 {unlocked.learnedEnCount} 次
+                    </span>
+                  </button>
+                );
+              }
+
+              if (onJumpToProject) {
+                return (
+                  <button
+                    key={eq.id}
+                    type="button"
+                    className="passport-badge-tile passport-badge-tile--locked-btn"
+                    onClick={() => handleJumpMissing('rocket', eq.id, eq.term.zh)}
+                    aria-label={`去发射大火箭找找 ${eq.term.zh}`}
+                  >
+                    <span className="passport-badge-silhouette" aria-hidden="true">
+                      <RocketEquipIcon
+                        equipmentId={eq.id}
+                        primaryColor={eq.primaryColor}
+                        accentColor={eq.accentColor}
+                        size={38}
+                      />
+                    </span>
+                    <span className="passport-badge-zh">{eq.term.zh}</span>
+                    <span className="passport-badge-hint">去火箭舱找找它 🚀</span>
+                  </button>
+                );
+              }
+
+              return (
+                <div key={eq.id} className="passport-badge-tile">
+                  <span className="passport-badge-silhouette" aria-hidden="true">
+                    <RocketEquipIcon
+                      equipmentId={eq.id}
+                      primaryColor={eq.primaryColor}
+                      accentColor={eq.accentColor}
+                      size={38}
+                    />
+                  </span>
+                  <span className="passport-badge-zh">{eq.term.zh}</span>
+                  <span className="passport-badge-hint">去火箭舱找找它 🚀</span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
 
         <section className="passport-section" aria-labelledby="passport-solar-heading">
           <h2 id="passport-solar-heading" className="passport-section-title">
@@ -201,14 +382,7 @@ export function SpacePassportDialog({
                     }
                     aria-label={`朗读太阳系徽章 ${body.term.zh} ${body.term.en}`}
                   >
-                    <span
-                      className="passport-badge-orb"
-                      style={{
-                        background: `radial-gradient(circle at 35% 35%, #ffffff, ${body.primaryColor} 68%)`,
-                        boxShadow: `0 0 12px ${body.primaryColor}80`,
-                      }}
-                      aria-hidden="true"
-                    />
+                    <PlanetThumbIcon body={body} size={38} />
                     <span className="passport-badge-zh">{body.term.zh}</span>
                     <span className="passport-badge-en" lang="en">
                       {body.term.en}
@@ -220,11 +394,31 @@ export function SpacePassportDialog({
                 );
               }
 
+              if (onJumpToProject) {
+                return (
+                  <button
+                    key={body.id}
+                    type="button"
+                    className="passport-badge-tile passport-badge-tile--locked-btn"
+                    onClick={() => handleJumpMissing('solar', body.id, body.term.zh)}
+                    aria-label={`去太阳系找找 ${body.term.zh}`}
+                  >
+                    <span className="passport-badge-silhouette" aria-hidden="true">
+                      <PlanetThumbIcon body={body} size={38} />
+                    </span>
+                    <span className="passport-badge-zh">{body.term.zh}</span>
+                    <span className="passport-badge-hint">去太阳系找找它 🚀</span>
+                  </button>
+                );
+              }
+
               return (
                 <div key={body.id} className="passport-badge-tile">
-                  <span className="passport-badge-orb passport-badge-orb--locked" aria-hidden="true" />
+                  <span className="passport-badge-silhouette" aria-hidden="true">
+                    <PlanetThumbIcon body={body} size={38} />
+                  </span>
                   <span className="passport-badge-zh">{body.term.zh}</span>
-                  <span className="passport-badge-hint">去太阳系找找它</span>
+                  <span className="passport-badge-hint">去太阳系找找它 🚀</span>
                 </div>
               );
             })}
@@ -257,13 +451,10 @@ export function SpacePassportDialog({
                     }
                     aria-label={`朗读银河系徽章 ${landmark.term.zh} ${landmark.term.en}`}
                   >
-                    <span
-                      className="passport-badge-orb"
-                      style={{
-                        background: `radial-gradient(circle at 35% 35%, #ffffff, ${landmark.color} 68%)`,
-                        boxShadow: `0 0 12px ${landmark.glowColor}`,
-                      }}
-                      aria-hidden="true"
+                    <GalaxyLandmarkIcon
+                      landmarkId={landmark.id}
+                      color={landmark.color}
+                      size={38}
                     />
                     <span className="passport-badge-zh">{landmark.term.zh}</span>
                     <span className="passport-badge-en" lang="en">
@@ -276,11 +467,41 @@ export function SpacePassportDialog({
                 );
               }
 
+              if (onJumpToProject) {
+                return (
+                  <button
+                    key={landmark.id}
+                    type="button"
+                    className="passport-badge-tile passport-badge-tile--locked-btn"
+                    onClick={() =>
+                      handleJumpMissing('galaxy', landmark.id, landmark.term.zh)
+                    }
+                    aria-label={`去银河系找找 ${landmark.term.zh}`}
+                  >
+                    <span className="passport-badge-silhouette" aria-hidden="true">
+                      <GalaxyLandmarkIcon
+                        landmarkId={landmark.id}
+                        color={landmark.color}
+                        size={38}
+                      />
+                    </span>
+                    <span className="passport-badge-zh">{landmark.term.zh}</span>
+                    <span className="passport-badge-hint">去银河系找找它 🚀</span>
+                  </button>
+                );
+              }
+
               return (
                 <div key={landmark.id} className="passport-badge-tile">
-                  <span className="passport-badge-orb passport-badge-orb--locked" aria-hidden="true" />
+                  <span className="passport-badge-silhouette" aria-hidden="true">
+                    <GalaxyLandmarkIcon
+                      landmarkId={landmark.id}
+                      color={landmark.color}
+                      size={38}
+                    />
+                  </span>
                   <span className="passport-badge-zh">{landmark.term.zh}</span>
-                  <span className="passport-badge-hint">去银河系找找它</span>
+                  <span className="passport-badge-hint">去银河系找找它 🚀</span>
                 </div>
               );
             })}

@@ -2,34 +2,53 @@ import { useCallback, useEffect, useImperativeHandle, useState } from 'react';
 import type {
   GuideStepInfo,
   GuidedExplorerHandle,
-  ProjectId,
+  SpaceModuleId,
 } from '../types/space';
 import { audioService } from '../services/audioService';
+import {
+  buildRankPraiseSpeech,
+  getAstronautRank,
+} from '../utils/astronautRank';
 
 export interface MissionHomeProps {
-  onEnterProject: (project: Exclude<ProjectId, 'home'>) => void;
+  onEnterProject: (project: SpaceModuleId) => void;
+  rocketCount: number;
+  rocketTotal: number;
   solarCount: number;
   solarTotal: number;
   galaxyCount: number;
   galaxyTotal: number;
+  totalEnglishReads: number;
   guideRef?: React.Ref<GuidedExplorerHandle>;
   onGuideStepChange?: (info: GuideStepInfo) => void;
 }
 
-type HomeGuideStep = 'welcome' | 'launch-solar' | 'launch-galaxy';
+type HomeGuideStep = 'welcome' | 'launch-rocket' | 'launch-solar' | 'launch-galaxy';
 
 export function MissionHome({
   onEnterProject,
+  rocketCount,
+  rocketTotal,
   solarCount,
   solarTotal,
   galaxyCount,
   galaxyTotal,
+  totalEnglishReads,
   guideRef,
   onGuideStepChange,
 }: MissionHomeProps): React.JSX.Element {
   const [homeStep, setHomeStep] = useState<HomeGuideStep>('welcome');
 
-  const recommendedProject = solarCount >= solarTotal ? 'galaxy' : 'solar';
+  const totalUnlocked = rocketCount + solarCount + galaxyCount;
+  const totalAll = rocketTotal + solarTotal + galaxyTotal;
+  const rank = getAstronautRank(totalUnlocked, totalAll);
+
+  const recommendedProject: SpaceModuleId =
+    rocketCount < rocketTotal
+      ? 'rocket'
+      : solarCount < solarTotal
+        ? 'solar'
+        : 'galaxy';
 
   useEffect(() => {
     if (!onGuideStepChange) return;
@@ -37,8 +56,17 @@ export function MissionHome({
     if (homeStep === 'welcome') {
       onGuideStepChange({
         progressText: '探索基地 · 准备起航',
-        stepLabelZh: '先听启航广播，认识今天的两大太空冒险',
+        stepLabelZh: '先听启航广播，认识今天的三场太空大冒险',
         activeTargetId: 'home-welcome',
+      });
+      return;
+    }
+
+    if (homeStep === 'launch-rocket') {
+      onGuideStepChange({
+        progressText: '探索基地 · 下一站发射大火箭',
+        stepLabelZh: '点击或按空格键出发去发射大火箭',
+        activeTargetId: 'home-launch-rocket',
       });
       return;
     }
@@ -59,20 +87,36 @@ export function MissionHome({
     });
   }, [homeStep, onGuideStepChange]);
 
-  const solarRatio = solarTotal > 0 ? Math.min(100, Math.round((solarCount / solarTotal) * 100)) : 0;
+  const rocketRatio =
+    rocketTotal > 0 ? Math.min(100, Math.round((rocketCount / rocketTotal) * 100)) : 0;
+  const solarRatio =
+    solarTotal > 0 ? Math.min(100, Math.round((solarCount / solarTotal) * 100)) : 0;
   const galaxyRatio =
     galaxyTotal > 0 ? Math.min(100, Math.round((galaxyCount / galaxyTotal) * 100)) : 0;
 
   const handleSpeakWelcome = useCallback((): void => {
     audioService.playSfx('sparkle');
     audioService.speakZh(
-      '欢迎来到小小宇航员太空探索舱！快选一扇舱门出发，认识太阳系行星和闪亮银河系吧！'
+      '欢迎来到小小宇航员太空探索舱！快选一扇舱门出发，发射大火箭，认识太阳系行星和闪亮银河系吧！'
     );
-    setHomeStep(recommendedProject === 'galaxy' ? 'launch-galaxy' : 'launch-solar');
+    if (recommendedProject === 'rocket') {
+      setHomeStep('launch-rocket');
+    } else if (recommendedProject === 'galaxy') {
+      setHomeStep('launch-galaxy');
+    } else {
+      setHomeStep('launch-solar');
+    }
   }, [recommendedProject]);
 
+  const handleSpeakRank = useCallback((): void => {
+    audioService.playSfx('celebrate');
+    audioService.speakZh(
+      buildRankPraiseSpeech(totalUnlocked, totalAll, totalEnglishReads)
+    );
+  }, [totalUnlocked, totalAll, totalEnglishReads]);
+
   const handleLaunchProject = useCallback(
-    (project: Exclude<ProjectId, 'home'>): void => {
+    (project: SpaceModuleId): void => {
       audioService.playSfx('rocket');
       onEnterProject(project);
     },
@@ -85,6 +129,10 @@ export function MissionHome({
       triggerGuidedStep: () => {
         if (homeStep === 'welcome') {
           handleSpeakWelcome();
+          return 'advanced';
+        }
+        if (homeStep === 'launch-rocket') {
+          handleLaunchProject('rocket');
           return 'advanced';
         }
         if (homeStep === 'launch-galaxy') {
@@ -147,20 +195,142 @@ export function MissionHome({
             小小宇航员太空探索舱
           </h1>
           <p className="mission-hero-subtitle">
-            点一点星星和银河，听故事学英语，收集二十枚闪亮太空徽章。
+            点一点火箭、星星和银河，听故事学英语，收集二十八枚闪亮太空徽章。
           </p>
-          <button
-            type="button"
-            className="mission-hero-voice-btn"
-            data-guide-active={homeStep === 'welcome' ? 'true' : undefined}
-            onClick={handleSpeakWelcome}
-          >
-            <span aria-hidden="true">🔊</span>
-            <span>听启航广播</span>
-          </button>
+
+          <div className="mission-hero-actions">
+            <button
+              type="button"
+              className="mission-hero-voice-btn"
+              data-guide-active={homeStep === 'welcome' ? 'true' : undefined}
+              onClick={handleSpeakWelcome}
+            >
+              <span aria-hidden="true">🔊</span>
+              <span>听启航广播</span>
+            </button>
+
+            <button
+              type="button"
+              className="mission-rank-pill"
+              onClick={handleSpeakRank}
+              aria-label={`当前头衔 ${rank.titleZh}，已收集 ${totalUnlocked} 枚徽章，点击听嘉奖播报`}
+            >
+              <span className="mission-rank-icon" aria-hidden="true">
+                {rank.icon}
+              </span>
+              <span className="mission-rank-zh">{rank.titleZh}</span>
+              <span className="mission-rank-en" lang="en">
+                {rank.titleEn}
+              </span>
+              <span className="mission-rank-count tabular-count">
+                {totalUnlocked}/{totalAll} 枚
+              </span>
+            </button>
+          </div>
         </section>
 
         <section className="mission-portals" aria-label="选择太空探索舱门">
+          <article className="portal-card portal-card--rocket">
+            <div className="portal-visual" aria-hidden="true">
+              <svg className="portal-visual-svg" viewBox="0 0 480 250" fill="none">
+                <defs>
+                  <radialGradient id="home-rocket-glow" cx="50%" cy="60%" r="55%">
+                    <stop offset="0%" stopColor="#FFF7D6" />
+                    <stop offset="42%" stopColor="#FB923C" stopOpacity="0.6" />
+                    <stop offset="100%" stopColor="#EF4444" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
+                {/* 地球弧线与发射塔 */}
+                <path
+                  d="M-20 265 Q 240 185 500 265 L500 265 L-20 265 Z"
+                  fill="#0284C7"
+                  opacity="0.55"
+                />
+                <path
+                  d="M-20 268 Q 240 192 500 268"
+                  stroke="#38BDF8"
+                  strokeWidth="3"
+                  opacity="0.7"
+                />
+                <rect x="135" y="102" width="12" height="110" rx="3" fill="#64748B" />
+                <line x1="147" y1="118" x2="184" y2="118" stroke="#94A3B8" strokeWidth="4" />
+                <line x1="147" y1="154" x2="178" y2="154" stroke="#94A3B8" strokeWidth="3.5" />
+
+                {/* 尾焰与烟云 */}
+                <circle cx="218" cy="186" r="56" fill="url(#home-rocket-glow)" />
+                <circle cx="192" cy="206" r="18" fill="#E2E8F0" opacity="0.55" />
+                <circle cx="244" cy="204" r="20" fill="#F8FAFC" opacity="0.5" />
+                <circle cx="218" cy="212" r="22" fill="#CBD5E1" opacity="0.48" />
+                <path d="M201 154 L218 214 L235 154 Z" fill="#F97316" />
+                <path d="M208 154 L218 196 L228 154 Z" fill="#FDE047" />
+
+                {/* 运载火箭主体 */}
+                <path d="M198 128 L180 156 L199 152 Z" fill="#EF4444" />
+                <path d="M238 128 L256 156 L237 152 Z" fill="#EF4444" />
+                <path
+                  d="M218 42 C236 68 240 108 238 154 L198 154 C196 108 200 68 218 42 Z"
+                  fill="#F8FAFC"
+                />
+                <path
+                  d="M218 42 C228 56 234 72 236 86 L200 86 C202 72 208 56 218 42 Z"
+                  fill="#EF4444"
+                />
+                <circle cx="218" cy="108" r="11" fill="#38BDF8" stroke="#1E3A8A" strokeWidth="3" />
+                <circle cx="214" cy="104" r="3.5" fill="#E0F2FE" />
+
+                {/* 轨道卫星与红月牙 */}
+                <g transform="translate(364 82) rotate(-18)">
+                  <rect x="-28" y="-7" width="16" height="14" rx="2" fill="#38BDF8" />
+                  <rect x="12" y="-7" width="16" height="14" rx="2" fill="#38BDF8" />
+                  <rect x="-9" y="-9" width="18" height="18" rx="4" fill="#FDE047" />
+                </g>
+                <circle cx="88" cy="64" r="14" fill="#CBD5E1" opacity="0.88" />
+                <circle cx="83" cy="60" r="3" fill="#94A3B8" />
+                <circle cx="322" cy="46" r="2.2" fill="#F4F7FF" />
+                <circle cx="422" cy="140" r="2.5" fill="#FDE68A" />
+              </svg>
+            </div>
+
+            <div className="portal-body">
+              <div className="portal-heading-row">
+                <h2 className="portal-title">发射大火箭</h2>
+                <span className="portal-en-name" lang="en">
+                  Rocket Lab
+                </span>
+              </div>
+              <p className="portal-desc">
+                倒数三二一点火冲上云霄，认识中国空间站、月球车、火星车与返回舱。
+              </p>
+            </div>
+
+            <div className="portal-footer">
+              <div className="portal-progress-row">
+                <div className="portal-progress-label">
+                  <span>火箭航天徽章进度</span>
+                  <span className="tabular-count">
+                    {rocketCount} / {rocketTotal}
+                  </span>
+                </div>
+                <div className="portal-progress-track" aria-hidden="true">
+                  <div
+                    className="portal-progress-fill portal-progress-fill--rocket"
+                    style={{ inlineSize: `${rocketRatio}%` }}
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="portal-launch-btn portal-launch-btn--rocket"
+                data-guide-active={homeStep === 'launch-rocket' ? 'true' : undefined}
+                onClick={() => handleLaunchProject('rocket')}
+              >
+                <span aria-hidden="true">🔥</span>
+                <span>出发去发射大火箭</span>
+              </button>
+            </div>
+          </article>
+
           <article className="portal-card portal-card--solar">
             <div className="portal-visual" aria-hidden="true">
               <svg className="portal-visual-svg" viewBox="0 0 480 250" fill="none">

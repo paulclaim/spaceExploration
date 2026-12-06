@@ -1,6 +1,7 @@
 import React from 'react';
 import type { SolarBody, SpaceQuizItem } from '../../types/space';
 import { BilingualCard } from '../../components/BilingualCard';
+import { InteractiveFactsList } from '../../components/InteractiveFactsList';
 import { audioService } from '../../services/audioService';
 
 export type SolarPanelTab = 'explore' | 'quiz';
@@ -378,17 +379,14 @@ export function SolarLabPanel({
               <p className="solar-rocket-note">🚀 火箭时间：{selectedBody.rocketTimeNote}</p>
             </section>
 
-            <section className="solar-panel-section" aria-label="星球趣味小百科">
-              <h2 className="solar-section-title">🌟 趣味小百科</h2>
-              <dl className="solar-facts-list">
-                {selectedBody.facts.map((fact) => (
-                  <div key={fact.label} className="solar-fact-row">
-                    <dt className="solar-fact-label">{fact.label}</dt>
-                    <dd className="solar-fact-value">{fact.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
+            <div className="solar-panel-section">
+              <InteractiveFactsList
+                subjectZh={selectedBody.term.zh}
+                titleZh="🌟 趣味小百科（点一点听秘密）"
+                facts={selectedBody.facts}
+                accentColor={selectedBody.primaryColor}
+              />
+            </div>
           </div>
         </div>
       ) : (

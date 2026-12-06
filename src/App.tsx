@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type {
+  ExplorationTarget,
   GuideStepInfo,
   GuidedExplorerHandle,
   ProjectId,
+  SpaceModuleId,
 } from './types/space';
 import { audioService, useAudioState } from './services/audioService';
 import { useExplorerProgress } from './services/progressService';
 import { MissionHome } from './components/MissionHome';
 import { SpacePassportDialog } from './components/SpacePassportDialog';
 import { SpaceGuideBar } from './components/SpaceGuideBar';
+import {
+  RocketExplorer,
+  ROCKET_EQUIPMENTS,
+  ROCKET_STAGE_STEPS,
+  ROCKET_QUIZZES,
+} from './projects/rocket/RocketExplorer';
 import {
   SolarExplorer,
   SOLAR_BODIES,
@@ -23,6 +31,8 @@ import {
 } from './projects/galaxy/GalaxyExplorer';
 
 // 保留导入用于总装契约与数据模块一致性校验
+void ROCKET_STAGE_STEPS;
+void ROCKET_QUIZZES;
 void SOLAR_QUIZZES;
 void GALAXY_SCALE_STEPS;
 void GALAXY_QUIZZES;
@@ -34,13 +44,21 @@ interface NavOption {
 
 const NAV_OPTIONS: NavOption[] = [
   { id: 'home', label: '探索基地' },
-  { id: 'solar', label: '漫游太阳系' },
-  { id: 'galaxy', label: '穿越银河系' },
+  { id: 'rocket', label: '发射火箭' },
+  { id: 'solar', label: '太阳系' },
+  { id: 'galaxy', label: '银河系' },
 ];
+
+const PAGE_TITLES: Record<ProjectId, string> = {
+  home: '探索基地 · 小小宇航员太空探索舱',
+  rocket: '发射大火箭 · 小小宇航员太空探索舱',
+  solar: '漫游太阳系 · 小小宇航员太空探索舱',
+  galaxy: '穿越银河系 · 小小宇航员太空探索舱',
+};
 
 const INITIAL_GUIDE_INFO: GuideStepInfo = {
   progressText: '探索基地 · 准备起航',
-  stepLabelZh: '先听启航广播，认识今天的两大太空冒险',
+  stepLabelZh: '先听启航广播，认识今天的三场太空大冒险',
   activeTargetId: 'home-welcome',
 };
 
@@ -53,6 +71,7 @@ const SPACE_KEY_CONTROLS =
 
 export function App(): React.JSX.Element {
   const [activeProject, setActiveProject] = useState<ProjectId>('home');
+  const [passportTarget, setPassportTarget] = useState<ExplorationTarget | null>(null);
   const [passportOpen, setPassportOpen] = useState(false);
   const [autoPlay, setAutoPlay] = useState(false);
   const [guideInfo, setGuideInfo] = useState<GuideStepInfo>(INITIAL_GUIDE_INFO);
@@ -68,12 +87,19 @@ export function App(): React.JSX.Element {
   const audioState = useAudioState();
   const progress = useExplorerProgress();
 
-  const solarUnlockedCount = SOLAR_BODIES.filter((body) => Boolean(progress.badges[body.id])).length;
-  const galaxyUnlockedCount = GALAXY_LANDMARKS.filter(
-    (landmark) => Boolean(progress.badges[landmark.id])
+  const rocketUnlockedCount = ROCKET_EQUIPMENTS.filter((eq) =>
+    Boolean(progress.badges[eq.id])
   ).length;
-  const totalUnlockedCount = solarUnlockedCount + galaxyUnlockedCount;
-  const totalBadges = SOLAR_BODIES.length + GALAXY_LANDMARKS.length;
+  const solarUnlockedCount = SOLAR_BODIES.filter((body) =>
+    Boolean(progress.badges[body.id])
+  ).length;
+  const galaxyUnlockedCount = GALAXY_LANDMARKS.filter((landmark) =>
+    Boolean(progress.badges[landmark.id])
+  ).length;
+  const totalUnlockedCount =
+    rocketUnlockedCount + solarUnlockedCount + galaxyUnlockedCount;
+  const totalBadges =
+    ROCKET_EQUIPMENTS.length + SOLAR_BODIES.length + GALAXY_LANDMARKS.length;
 
   const focusViewHeading = useCallback((): void => {
     const mainEl = mainRef.current;
@@ -87,8 +113,14 @@ export function App(): React.JSX.Element {
   }, []);
 
   const navigateTo = useCallback(
-    (nextProject: ProjectId, options?: { preserveAutoPlay?: boolean }): void => {
-      if (nextProject === activeProject) return;
+    (nextProject: ProjectId, options?: {
+      preserveAutoPlay?: boolean;
+      target?: ExplorationTarget;
+    }): void => {
+      if (nextProject === activeProject) {
+        if (options?.target) setPassportTarget(options.target);
+        return;
+      }
 
       if (!options?.preserveAutoPlay) {
         setAutoPlay(false);
@@ -105,13 +137,15 @@ export function App(): React.JSX.Element {
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       const doc = document as DocumentWithTransition;
+      const showProject = (): void => {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        setPassportTarget(options?.target ?? null);
+        setActiveProject(nextProject);
+      };
 
       if (typeof doc.startViewTransition === 'function' && !prefersReducedMotion) {
         const transition = doc.startViewTransition(() => {
-          flushSync(() => {
-            window.scrollTo({ top: 0, behavior: 'instant' });
-            setActiveProject(nextProject);
-          });
+          flushSync(showProject);
         });
 
         transition.finished
@@ -119,8 +153,7 @@ export function App(): React.JSX.Element {
         return;
       }
 
-      window.scrollTo({ top: 0, behavior: 'instant' });
-      setActiveProject(nextProject);
+      showProject();
       requestAnimationFrame(focusViewHeading);
     },
     [activeProject, focusViewHeading]
@@ -136,6 +169,10 @@ export function App(): React.JSX.Element {
 
     const status = handle.triggerGuidedStep();
     if (status === 'finished') {
+      if (activeProject === 'rocket') {
+        navigateTo('solar', { preserveAutoPlay: true });
+        return;
+      }
       if (activeProject === 'solar') {
         navigateTo('galaxy', { preserveAutoPlay: true });
         return;
@@ -229,6 +266,11 @@ export function App(): React.JSX.Element {
     executeGuidedStep,
   ]);
 
+  // 同步更新单页应用页面标题
+  useEffect(() => {
+    document.title = PAGE_TITLES[activeProject];
+  }, [activeProject]);
+
   // 页面卸载时清理语音并停止自动连读
   useEffect(() => {
     return () => {
@@ -265,6 +307,20 @@ export function App(): React.JSX.Element {
     audioService.playSfx('select');
     setPassportOpen(true);
   };
+
+  const handleJumpFromPassport = useCallback(
+    (project: SpaceModuleId, target: ExplorationTarget): void => {
+      setPassportOpen(false);
+      navigateTo(project, { target });
+    },
+    [navigateTo]
+  );
+
+  useEffect(() => {
+    if (passportTarget) {
+      audioService.speakZh(`出发吧，去找一找${passportTarget.zh}在哪里！`);
+    }
+  }, [passportTarget]);
 
   return (
     <div className="cockpit-shell">
@@ -348,10 +404,23 @@ export function App(): React.JSX.Element {
         {activeProject === 'home' && (
           <MissionHome
             onEnterProject={(project) => navigateTo(project, { preserveAutoPlay: true })}
+            rocketCount={rocketUnlockedCount}
+            rocketTotal={ROCKET_EQUIPMENTS.length}
             solarCount={solarUnlockedCount}
             solarTotal={SOLAR_BODIES.length}
             galaxyCount={galaxyUnlockedCount}
             galaxyTotal={GALAXY_LANDMARKS.length}
+            totalEnglishReads={progress.totalEnglishReads}
+            guideRef={activeGuideRef}
+            onGuideStepChange={setGuideInfo}
+          />
+        )}
+
+        {activeProject === 'rocket' && (
+          <RocketExplorer
+            passportTarget={passportTarget}
+            onBackHome={() => navigateTo('home')}
+            onSwitchToSolar={() => navigateTo('solar')}
             guideRef={activeGuideRef}
             onGuideStepChange={setGuideInfo}
           />
@@ -359,6 +428,7 @@ export function App(): React.JSX.Element {
 
         {activeProject === 'solar' && (
           <SolarExplorer
+            passportTarget={passportTarget}
             onBackHome={() => navigateTo('home')}
             onSwitchToGalaxy={() => navigateTo('galaxy')}
             guideRef={activeGuideRef}
@@ -368,6 +438,7 @@ export function App(): React.JSX.Element {
 
         {activeProject === 'galaxy' && (
           <GalaxyExplorer
+            passportTarget={passportTarget}
             onBackHome={() => navigateTo('home')}
             onSwitchToSolar={() => navigateTo('solar')}
             guideRef={activeGuideRef}
@@ -388,8 +459,10 @@ export function App(): React.JSX.Element {
       <SpacePassportDialog
         open={passportOpen}
         onClose={() => setPassportOpen(false)}
+        rocketEquipments={ROCKET_EQUIPMENTS}
         solarBodies={SOLAR_BODIES}
         galaxyLandmarks={GALAXY_LANDMARKS}
+        onJumpToProject={handleJumpFromPassport}
       />
     </div>
   );

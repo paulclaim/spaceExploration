@@ -5,7 +5,7 @@ import React, {
   useRef,
   useImperativeHandle,
 } from 'react';
-import type { GuideStepInfo, GuidedExplorerHandle, SolarBody } from '../../types/space';
+import type { ExplorationTarget, GuideStepInfo, GuidedExplorerHandle, SolarBody } from '../../types/space';
 import { SOLAR_BODIES, SOLAR_QUIZZES } from './solarData';
 import { SolarCanvas } from './SolarCanvas';
 import {
@@ -19,8 +19,10 @@ import { progressService, useExplorerProgress } from '../../services/progressSer
 import './solar.css';
 
 export { SOLAR_BODIES, SOLAR_QUIZZES } from './solarData';
+export { PlanetThumbIcon, type PlanetThumbIconProps } from './SolarLabPanel';
 
 export interface SolarExplorerProps {
+  passportTarget?: ExplorationTarget | null;
   onBackHome?: () => void;
   onSwitchToGalaxy?: () => void;
   guideRef?: React.Ref<GuidedExplorerHandle>;
@@ -30,6 +32,7 @@ export interface SolarExplorerProps {
 type ExploreSubStep = 0 | 1 | 2 | 3 | 4;
 
 export function SolarExplorer({
+  passportTarget,
   onBackHome,
   onSwitchToGalaxy,
   guideRef,
@@ -146,12 +149,8 @@ export function SolarExplorer({
     [currentQuiz, quizStatus]
   );
 
-  const handleSelectBody = useCallback(
+  const selectBody = useCallback(
     (id: string) => {
-      if (activeTab === 'quiz') {
-        handleAnswerQuiz(id);
-        return;
-      }
       if (jumpTimerRef.current !== null) {
         window.clearTimeout(jumpTimerRef.current);
         jumpTimerRef.current = null;
@@ -162,10 +161,24 @@ export function SolarExplorer({
       clearExperiment();
       setSubStep(0);
       setTouredIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-      audioService.playSfx('select');
     },
-    [activeTab, clearExperiment, handleAnswerQuiz]
+    [clearExperiment]
   );
+
+  useEffect(() => {
+    if (!passportTarget || !SOLAR_BODIES.some((body) => body.id === passportTarget.id)) return;
+    setActiveTab('explore');
+    selectBody(passportTarget.id);
+  }, [passportTarget, selectBody]);
+
+  const handleSelectBody = useCallback((id: string) => {
+    if (activeTab === 'quiz') {
+      handleAnswerQuiz(id);
+      return;
+    }
+    selectBody(id);
+    audioService.playSfx('select');
+  }, [activeTab, handleAnswerQuiz, selectBody]);
 
   const handleTriggerExperiment = useCallback(() => {
     clearExperiment();
