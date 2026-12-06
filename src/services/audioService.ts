@@ -123,6 +123,12 @@ function pickVoice(voices: SpeechSynthesisVoice[], lang: 'zh' | 'en'): SpeechSyn
   const matching = voices.filter((v) => langRegex.test(v.lang));
   if (matching.length === 0) return null;
 
+  const localRegionVoices = matching.filter((v) => v.localService && regionRegex.test(v.lang));
+  for (const quality of [/\bpremium\b|优质|優質/i, /\benhanced\b|增强|增強/i]) {
+    const found = localRegionVoices.find((v) => quality.test(v.name) || quality.test(v.voiceURI));
+    if (found) return found;
+  }
+
   for (const pattern of preferredPatterns) {
     const found = matching.find((v) => pattern.test(v.name) || pattern.test(v.lang));
     if (found) return found;
