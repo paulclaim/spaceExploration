@@ -1,5 +1,8 @@
+import type { GuideStepInfo } from '../types/space';
+import { GuideRobot, SpaceIcon } from './SpaceIcon';
+
 export interface SpaceGuideBarProps {
-  ref?: React.Ref<HTMLElement>;
+  action?: GuideStepInfo['action'];
   progressText: string;
   stepLabelZh: string;
   autoPlay: boolean;
@@ -9,7 +12,7 @@ export interface SpaceGuideBarProps {
 }
 
 export function SpaceGuideBar({
-  ref,
+  action,
   progressText,
   stepLabelZh,
   autoPlay,
@@ -17,12 +20,14 @@ export function SpaceGuideBar({
   onNextStep,
   onToggleAutoPlay,
 }: SpaceGuideBarProps): React.JSX.Element {
+  const labels = { welcome: '听启航广播', repeat: '再听题目', next: '下一题', restart: '再玩一轮' };
+  const actionLabel = action ? labels[action] : '下一步';
   return (
-    <aside ref={ref} className="space-guide-bar" aria-label="太空领航员引导控制台">
+    <aside className="space-guide-bar" aria-label="太空领航员引导控制台">
       <div className="space-guide-bar-inner">
         <div className="space-guide-status">
           <span className="space-guide-avatar" aria-hidden="true">
-            👩‍🚀
+            <GuideRobot />
           </span>
           <div className="space-guide-copy">
             <p className="space-guide-progress">{progressText}</p>
@@ -36,14 +41,11 @@ export function SpaceGuideBar({
             className="space-guide-next-btn"
             disabled={nextStepDisabled}
             onClick={onNextStep}
-            aria-label={`下一步：${stepLabelZh}，也可按空格键 Space`}
+            aria-label={`${actionLabel}：${stepLabelZh}，也可按空格键 Space`}
           >
-            <span className="space-guide-btn-icon" aria-hidden="true">
-              👆
-            </span>
-            <span>
-              下一步<span className="guide-shortcut-hint">（空格键 Space）</span>
-            </span>
+            <SpaceIcon name={action === 'welcome' || action === 'repeat' ? 'sound' : 'next'} size={20} />
+            {actionLabel}
+            <kbd className="guide-shortcut-hint">空格键</kbd>
           </button>
 
           <button
@@ -53,7 +55,7 @@ export function SpaceGuideBar({
             aria-pressed={autoPlay}
             aria-label={autoPlay ? '暂停自动连读' : '开启自动连读'}
           >
-            <span aria-hidden="true">{autoPlay ? '⏸' : '▶'}</span>
+            <SpaceIcon name={autoPlay ? 'pause' : 'play'} size={16} />
             <span>{autoPlay ? '暂停连读' : '自动连读'}</span>
           </button>
         </div>

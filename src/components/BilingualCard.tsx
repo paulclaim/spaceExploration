@@ -175,7 +175,7 @@ export function BilingualCard({
         </span>
       </div>
 
-      <div className="bilingual-audio-actions">
+      <div className="bilingual-audio-actions" data-guide-view>
         <button
           type="button"
           className={`bilingual-audio-btn bilingual-audio-btn--zh${

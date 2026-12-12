@@ -6,6 +6,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { ExplorerHeader } from '../../components/ExplorerHeader';
+import { getQuizGuide } from '../../utils/quiz';
 import { audioService, type SoundEffectType } from '../../services/audioService';
 import {
   progressService,
@@ -195,12 +197,22 @@ export function GalaxyExplorer({
     };
   }, [unlockLandmarkBadge]);
 
+  const clearExperiment = useCallback(() => {
+    if (experimentTimerRef.current !== null) {
+      window.clearTimeout(experimentTimerRef.current);
+      experimentTimerRef.current = null;
+    }
+    setActiveExperimentId(null);
+  }, []);
+
   const selectAndSyncLandmark = useCallback(
     (landmarkId: string, options?: { silent?: boolean }) => {
       const landmark = GALAXY_LANDMARKS.find((item) => item.id === landmarkId);
       if (!landmark) {
         return;
       }
+      clearExperiment();
+      if (!options?.silent) audioService.stopSpeech();
       setSelectedLandmarkId(landmarkId);
       unlockLandmarkBadge(landmark);
       setGuidePhase('landmarks');
@@ -208,7 +220,7 @@ export function GalaxyExplorer({
         audioService.playSfx('select');
       }
     },
-    [unlockLandmarkBadge]
+    [unlockLandmarkBadge, clearExperiment]
   );
 
   useEffect(() => {
@@ -281,17 +293,18 @@ export function GalaxyExplorer({
 
   const handleCanvasLandmarkClick = useCallback(
     (landmarkId: string) => {
-      if (panelMode === 'quiz' && quizStatus !== 'correct') {
+      if (panelMode === 'quiz') {
         handleSubmitQuizAnswer(landmarkId);
         return;
       }
       selectAndSyncLandmark(landmarkId);
     },
-    [handleSubmitQuizAnswer, panelMode, quizStatus, selectAndSyncLandmark]
+    [handleSubmitQuizAnswer, panelMode, selectAndSyncLandmark]
   );
 
   const handleSelectScaleStep = useCallback(
     (step: ScaleStep) => {
+      clearExperiment();
       setActiveScaleId(step.id);
       setScaleSelectionCount((count) => count + 1);
       if (step.focusTargetId) {
@@ -322,7 +335,7 @@ export function GalaxyExplorer({
         setGuidePhase('landmarks');
       }
     },
-    [unlockLandmarkBadge]
+    [unlockLandmarkBadge, clearExperiment]
   );
 
   const handleSpeakAnalogy = useCallback((step: ScaleStep) => {
@@ -372,6 +385,7 @@ export function GalaxyExplorer({
   }, []);
 
   const handleChangePanelMode = useCallback((mode: 'explore' | 'quiz') => {
+    audioService.stopSpeech();
     setPanelMode(mode);
     setQuizFeedback(null);
     if (celebrateTimerRef.current !== null) {
@@ -380,17 +394,13 @@ export function GalaxyExplorer({
     }
     audioService.playSfx('tap');
     if (mode === 'quiz') {
-      if (experimentTimerRef.current !== null) {
-        window.clearTimeout(experimentTimerRef.current);
-        experimentTimerRef.current = null;
-      }
-      setActiveExperimentId(null);
+      clearExperiment();
       const quiz = GALAXY_QUIZZES[currentQuizIndex] ?? GALAXY_QUIZZES[0];
       if (quiz) {
         audioService.speakZh(quiz.questionZh);
       }
     }
-  }, [currentQuizIndex]);
+  }, [currentQuizIndex, clearExperiment]);
 
   const handleSpeakQuiz = useCallback((quiz: SpaceQuizItem) => {
     audioService.playSfx('tap');
@@ -439,40 +449,10 @@ export function GalaxyExplorer({
     panelGuideTarget: GalaxyPanelGuideTarget;
   }>(() => {
     if (panelMode === 'quiz') {
-      const currentQuiz = GALAXY_QUIZZES[currentQuizIndex] ?? GALAXY_QUIZZES[0];
-      const progressText = `银河寻宝 · 第 ${currentQuizIndex + 1}/${GALAXY_QUIZZES.length} 题`;
-      if (quizStatus === 'correct') {
-        const isLastQuiz = currentQuizIndex >= GALAXY_QUIZZES.length - 1;
-        if (isLastQuiz) {
-          return {
-            info: {
-              progressText,
-              stepLabelZh: '寻宝通关啦！点击「再玩一轮」重新挑战',
-              activeTargetId: 'galaxy-quiz-restart',
-            },
-            scaleGuideId: null,
-            panelGuideTarget: { kind: 'quiz-restart' },
-          };
-        }
-        return {
-          info: {
-            progressText,
-            stepLabelZh: '答对啦！点击「下一题」继续寻宝',
-            activeTargetId: 'galaxy-quiz-next',
-          },
-          scaleGuideId: null,
-          panelGuideTarget: { kind: 'quiz-next' },
-        };
-      }
       return {
-        info: {
-          progressText,
-          stepLabelZh: `先听题目「${currentQuiz.questionZh.slice(0, 12)}…」，再找出答案`,
-          activeTargetId: `galaxy-quiz-speak-${currentQuiz.id}`,
-          awaitingAnswer: true,
-        },
+        info: getQuizGuide(GALAXY_QUIZZES, currentQuizIndex, quizStatus),
         scaleGuideId: null,
-        panelGuideTarget: { kind: 'quiz-speak' },
+        panelGuideTarget: null,
       };
     }
 
@@ -624,6 +604,7 @@ export function GalaxyExplorer({
     }
 
     if (nextLandmark) {
+      clearExperiment();
       setSelectedLandmarkId(nextLandmark.id);
       unlockLandmarkBadge(nextLandmark);
       audioService.playSfx('select');
@@ -640,6 +621,7 @@ export function GalaxyExplorer({
     setLandmarkActivities({});
     return 'finished';
   }, [
+    clearExperiment,
     currentQuizIndex,
     guidePhase,
     handleNextQuiz,
@@ -669,40 +651,16 @@ export function GalaxyExplorer({
 
   return (
     <div className="galaxy-explorer">
-      <header className="galaxy-subbar">
-        <div className="galaxy-title-block">
-          <h1 className="galaxy-hero-title" tabIndex={-1}>
-            穿越银河系
-          </h1>
-          <p className="galaxy-hero-subtitle">
-            在旋转大风车星海里寻找太阳系的家，点亮 {unlockedCount}/
-            {GALAXY_LANDMARKS.length} 个奇观徽章
-          </p>
-        </div>
-
-        {(onSwitchToSolar || onBackHome) && (
-          <div className="galaxy-quick-links">
-            {onSwitchToSolar && (
-              <button
-                type="button"
-                className="galaxy-link-btn"
-                onClick={onSwitchToSolar}
-              >
-                ☀️ 去太阳系看看
-              </button>
-            )}
-            {onBackHome && (
-              <button
-                type="button"
-                className="galaxy-link-btn"
-                onClick={onBackHome}
-              >
-                🏠 回探索基地
-              </button>
-            )}
-          </div>
-        )}
-      </header>
+      <ExplorerHeader
+        title="穿越银河系"
+        count={unlockedCount}
+        total={GALAXY_LANDMARKS.length}
+        exploreLabel="奇观小课堂"
+        quizLabel="寻宝问答"
+        quizzes={GALAXY_QUIZZES}
+        mode={panelMode}
+        onChange={handleChangePanelMode}
+      />
 
       <div className="galaxy-workspace">
         <div className="galaxy-stage-column">
@@ -721,13 +679,15 @@ export function GalaxyExplorer({
             isQuizMode={panelMode === 'quiz'}
           />
 
-          <GalaxyScaleBar
-            steps={GALAXY_SCALE_STEPS}
-            activeStepId={activeScaleStep.id}
-            activeGuideScaleId={currentGuide.scaleGuideId}
-            onSelectStep={handleSelectScaleStep}
-            onSpeakAnalogy={handleSpeakAnalogy}
-          />
+          {panelMode === 'explore' && (
+            <GalaxyScaleBar
+              steps={GALAXY_SCALE_STEPS}
+              activeStepId={activeScaleStep.id}
+              activeGuideScaleId={currentGuide.scaleGuideId}
+              onSelectStep={handleSelectScaleStep}
+              onSpeakAnalogy={handleSpeakAnalogy}
+            />
+          )}
         </div>
 
         <GalaxyPanel
@@ -746,13 +706,32 @@ export function GalaxyExplorer({
           quizStatus={quizStatus}
           quizMessage={quizMessage}
           quizSelectedOptionId={quizSelectedOptionId}
-          completedQuizIds={progress.completedQuizzes}
           onSpeakQuiz={handleSpeakQuiz}
           onSubmitQuizAnswer={handleSubmitQuizAnswer}
           onNextQuiz={handleNextQuiz}
           onRestartQuizzes={handleRestartQuizzes}
         />
       </div>
+      {(onSwitchToSolar || onBackHome) && (
+        <div className="explorer-links">
+          {onSwitchToSolar && (
+            <button
+              type="button"
+              onClick={onSwitchToSolar}
+            >
+              ☀️ 去太阳系看看
+            </button>
+          )}
+          {onBackHome && (
+            <button
+              type="button"
+              onClick={onBackHome}
+            >
+              🏠 回探索基地
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

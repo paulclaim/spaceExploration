@@ -116,6 +116,7 @@ export interface GuideStepInfo {
   progressText: string;
   activeTargetId: string;
   awaitingAnswer?: boolean;
+  action?: 'welcome' | 'repeat' | 'next' | 'restart';
 }
 
 export interface GuidedExplorerHandle {

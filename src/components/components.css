@@ -8,22 +8,21 @@
    ========================================================= */
 
 .cockpit-shell {
-  min-block-size: 100dvh;
+  block-size: 100dvh;
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(ellipse 80% 55% at 15% 0%, rgba(56, 189, 248, 0.14), transparent 62%),
-    radial-gradient(ellipse 70% 50% at 88% 8%, rgba(255, 183, 3, 0.1), transparent 58%),
-    var(--bg-cosmos);
+    radial-gradient(ellipse at 50% 36%, #223e88 0%, transparent 65%),
+    radial-gradient(ellipse at 85% 78%, #342468 0%, transparent 56%),
+    #0a1231;
   color: var(--text-primary);
 }
 
 /* 顶部驾驶舱单行紧凑导航栏 */
 .cockpit-header {
-  position: sticky;
-  top: 0;
+  flex: none;
   z-index: 40;
-  background: rgba(6, 11, 25, 0.88);
+  background: #0b1435ed;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border-subtle);
@@ -50,7 +49,7 @@
   align-items: center;
   gap: 10px;
   min-block-size: var(--target-size);
-  padding: 6px 12px 6px 8px;
+  padding: 0 8px;
   border-radius: 999px;
   border: 1px solid transparent;
   background: transparent;
@@ -77,27 +76,12 @@
   transform: scale(0.98);
 }
 
-.cockpit-brand-emblem {
-  inline-size: 32px;
-  block-size: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent-amber), #ff8c00);
-  color: #060b19;
-  box-shadow: 0 0 14px rgba(255, 183, 3, 0.42);
-  flex-shrink: 0;
-}
-
 /* 中央分段切换控件 */
 .nav-segmented {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
+
   flex-shrink: 0;
 }
 
@@ -130,7 +114,7 @@
 }
 
 .nav-segment-btn[aria-current='page'] {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.26), rgba(56, 189, 248, 0.14));
+  background: linear-gradient(135deg, #397bff, #3757d8);
   color: #ffffff;
   box-shadow:
     inset 0 0 0 1px rgba(56, 189, 248, 0.55),
@@ -207,7 +191,10 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding-bottom: var(--guide-scroll-bottom, calc(108px + env(safe-area-inset-bottom, 0px)));
+  /* 上下两栏固定在视口，仅中间内容滚动，手指和键盘焦点始终可见。 */
+  min-block-size: 0;
+  overflow: auto;
+  scroll-padding-block: 16px;
 }
 
 /* =========================================================
@@ -215,386 +202,217 @@
    ========================================================= */
 .mission-home {
   position: relative;
+  isolation: isolate;
   flex: 1;
-  overflow-x: clip;
-  padding: clamp(18px, 2.8vh, 32px) 20px 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
+  gap: clamp(12px, 3dvh, 42px);
+  padding: clamp(14px, 3dvh, 36px) 5vw clamp(18px, 4dvh, 52px);
 }
 
-.mission-starfield-layer {
+.mission-sky {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-  overflow: hidden;
-  z-index: 0;
-}
-
-.mission-starfield-svg {
-  inline-size: 100%;
-  block-size: 100%;
-  object-fit: cover;
-  opacity: 0.9;
-}
-
-.mission-home-content {
-  position: relative;
-  z-index: 1;
-  inline-size: 100%;
-  max-inline-size: 1280px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(16px, 2.4vh, 24px);
+  z-index: -1;
 }
 
 .mission-hero {
-  max-inline-size: 720px;
   text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
 }
 
-.mission-hero-title {
-  margin: 0;
-  font-family: var(--font-zh);
-  font-size: clamp(1.75rem, 3.2vw, 2.375rem);
-  font-weight: 800;
-  line-height: 1.22;
-  letter-spacing: 0.02em;
-  color: #ffffff;
-  text-shadow: 0 4px 28px rgba(56, 189, 248, 0.28);
-  text-wrap: balance;
+.mission-hero h1 {
+  --text-heading: clamp(2rem, min(4vw, 6dvh), 3.75rem);
+  font-size: var(--text-heading);
+  font-weight: 900;
+  letter-spacing: 0.045em;
+  line-height: 1.35;
+  color: white;
+  text-shadow: 0 4px #364b9e, 0 6px 18px #080d36;
+  -webkit-text-stroke: 0.025em;
 }
 
-.mission-hero-title:focus {
-  outline: none;
+.mission-hero h1::before,
+.mission-hero h1::after {
+  content: '✦';
+  display: inline-block;
+  color: #ffdb68;
+  font-size: .72em;
+  vertical-align: .13em;
+  text-shadow: 0 0 22px #ffa14499;
+  transform: rotate(-12deg);
+  margin-inline: 0 .8em;
 }
 
-.mission-hero-subtitle {
-  margin: 0;
-  font-family: var(--font-zh);
-  font-size: clamp(1rem, 1.8vw, 1.1875rem);
-  line-height: 1.65;
-  color: #d6e3ff;
-  max-inline-size: 540px;
-  text-wrap: pretty;
-}
-
-.mission-hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
-.mission-hero-voice-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-block-size: 46px;
-  padding: 10px 20px;
-  border-radius: 999px;
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  background: rgba(20, 34, 68, 0.78);
-  color: #e0f2fe;
-  font-family: var(--font-zh);
-  font-size: var(--text-body);
-  font-weight: 700;
-  cursor: pointer;
-  transition:
-    transform 0.2s var(--ease-out-smooth),
-    background-color 0.2s ease,
-    border-color 0.2s ease;
-}
-
-.mission-hero-voice-btn:hover {
-  background: rgba(56, 189, 248, 0.22);
-  border-color: rgba(56, 189, 248, 0.8);
-  transform: translateY(-1px);
-}
-
-.mission-hero-voice-btn:active {
-  transform: scale(0.98);
+.mission-hero h1::after {
+  margin-inline: .35em 0;
+  transform: rotate(12deg);
 }
 
 .mission-rank-pill {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-block-size: 46px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 183, 3, 0.45);
-  background: rgba(255, 183, 3, 0.14);
-  color: #fff3c4;
-  font-family: var(--font-zh);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  cursor: pointer;
-  transition:
-    transform 0.2s var(--ease-out-smooth),
-    background-color 0.2s ease,
-    border-color 0.2s ease;
+  gap: 9px;
+  margin-top: 6px;
+  padding: 0 12px;
+  color: #cedeFF;
+  font-size: var(--text-body);
+  font-weight: 600;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-pill);
 }
 
 .mission-rank-pill:hover {
-  background: rgba(255, 183, 3, 0.24);
-  border-color: rgba(255, 183, 3, 0.8);
-  transform: translateY(-1px);
+  background: #91b0ff20;
 }
 
-.mission-rank-pill:active {
-  transform: scale(0.98);
-}
-
-.mission-rank-icon {
-  font-size: 1.125rem;
+.mission-rank-pill strong {
+  color: #ffdc79;
+  padding-right: 12px;
+  border-right: 1px solid #99b5ff66;
   line-height: 1;
 }
 
-.mission-rank-en {
-  font-family: var(--font-en);
-  font-weight: 700;
-  color: #fde68a;
-}
-
-.mission-rank-count {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(6, 11, 25, 0.55);
-  color: #7dd3fc;
-}
-
-/* 并列交互入口舱门 */
 .mission-portals {
-  inline-size: 100%;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(14px, 2vw, 22px);
-}
-
-.portal-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-  padding: clamp(16px, 2.2vw, 22px);
-  border-radius: 24px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-panel);
-  box-shadow: 0 18px 46px rgba(2, 6, 20, 0.55);
-  transition:
-    transform 0.28s var(--ease-out-smooth),
-    border-color 0.25s ease,
-    box-shadow 0.28s ease;
-}
-
-.portal-card:hover {
-  transform: translateY(-4px);
+  gap: clamp(16px, 2vw, 36px);
+  width: min(100%, 1340px);
 }
 
 .portal-card--rocket {
-  background:
-    radial-gradient(circle at 82% 20%, rgba(249, 115, 22, 0.18), transparent 54%),
-    var(--bg-panel);
-  border-color: rgba(249, 115, 22, 0.34);
-}
-
-.portal-card--rocket:hover {
-  border-color: rgba(249, 115, 22, 0.72);
-  box-shadow: 0 22px 54px rgba(249, 115, 22, 0.18);
+  --portal-color: #ff996b;
+  --portal-base: #382243;
 }
 
 .portal-card--solar {
-  background:
-    radial-gradient(circle at 82% 20%, rgba(255, 183, 3, 0.16), transparent 54%),
-    var(--bg-panel);
-  border-color: rgba(255, 183, 3, 0.3);
-}
-
-.portal-card--solar:hover {
-  border-color: rgba(255, 183, 3, 0.65);
-  box-shadow: 0 22px 54px rgba(255, 183, 3, 0.16);
+  --portal-color: #62e2ff;
+  --portal-base: #112e5d;
 }
 
 .portal-card--galaxy {
-  background:
-    radial-gradient(circle at 82% 20%, rgba(56, 189, 248, 0.18), transparent 56%),
-    var(--bg-panel);
-  border-color: rgba(56, 189, 248, 0.3);
+  --portal-color: #cca1ff;
+  --portal-base: #302059;
 }
 
-.portal-card--galaxy:hover {
-  border-color: rgba(56, 189, 248, 0.65);
-  box-shadow: 0 22px 54px rgba(56, 189, 248, 0.18);
+.portal-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 30px;
+  padding: 0;
+  border: 2px solid color-mix(in srgb, var(--portal-color) 62%, transparent);
+  background: linear-gradient(var(--portal-base) 55%, #101836);
+  box-shadow: 0 6px 0 #060a22, 0 16px 32px #02082766;
+  text-align: left;
+  transition: transform .2s var(--ease-out-smooth), border-color .2s;
 }
 
 .portal-visual {
-  inline-size: 100%;
-  block-size: clamp(138px, 18.5vh, 178px);
-  border-radius: 18px;
-  background: rgba(6, 11, 25, 0.72);
-  border: 1px solid rgba(148, 179, 255, 0.16);
-  display: grid;
-  place-items: center;
+  display: block;
+  width: 100%;
+  height: clamp(170px, min(20vw, 33dvh), 290px);
   overflow: hidden;
+  border-radius: 28px 28px 0 0;
+  mask-image: linear-gradient(black 76%, transparent);
 }
 
-.portal-visual-svg {
-  inline-size: 100%;
-  block-size: 100%;
-  display: block;
+.portal-visual svg {
+  width: 100%;
+  height: 100%;
 }
 
 .portal-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  width: 100%;
+  margin-top: -6px;
+  padding: 0 clamp(16px, 2vw, 32px) clamp(18px, 3dvh, 32px);
+  isolation: isolate;
 }
 
-.portal-heading-row {
+.portal-heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 14px;
+  line-height: 1.32;
 }
 
-.portal-title {
-  margin: 0;
-  font-family: var(--font-zh);
+.portal-heading strong {
+  --text-heading: clamp(1.5rem, 2.35vw, 2.125rem);
+  display: block;
   font-size: var(--text-heading);
-  font-weight: 800;
-  color: #ffffff;
+  letter-spacing: .03em;
+  font-weight: 900;
 }
 
 .portal-en-name {
-  font-family: var(--font-en);
-  font-size: var(--text-body);
+  display: block;
+  color: var(--portal-color);
   font-weight: 800;
-  color: var(--accent-cyan);
-  letter-spacing: 0.01em;
+  margin-top: 3px;
 }
 
-.portal-card--rocket .portal-en-name {
-  color: #fdba74;
+.portal-play {
+  width: 54px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: var(--portal-color);
+  border-radius: 50%;
+  color: var(--portal-base);
+  box-shadow: inset 0 3px 0 #ffffff60, 0 4px 0 color-mix(in srgb, var(--portal-color) 55%, var(--portal-base));
 }
 
-.portal-card--solar .portal-en-name {
-  color: var(--accent-amber);
+.portal-hint {
+  color: #dce6ff;
+  margin-top: clamp(8px, 1.6dvh, 16px);
 }
 
-.portal-desc {
-  margin: 0;
-  font-family: var(--font-zh);
-  font-size: var(--text-body);
-  line-height: 1.6;
-  color: #cddaf5;
-}
-
-.portal-footer {
+.portal-progress {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.portal-progress-row {
-  display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
-}
-
-.portal-progress-label {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-family: var(--font-zh);
   font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
-.portal-progress-track {
-  inline-size: 100%;
-  block-size: 10px;
-  border-radius: 999px;
-  background: rgba(148, 179, 255, 0.16);
-  overflow: hidden;
-}
-
-.portal-progress-fill {
-  block-size: 100%;
-  border-radius: 999px;
-  transition: inline-size 0.45s var(--ease-out-smooth);
-}
-
-.portal-progress-fill--rocket {
-  background: linear-gradient(90deg, #f97316, #facc15);
-}
-
-.portal-progress-fill--solar {
-  background: linear-gradient(90deg, #ffb703, #fb7185);
-}
-
-.portal-progress-fill--galaxy {
-  background: linear-gradient(90deg, #38bdf8, #34d399);
-}
-
-.portal-launch-btn {
-  inline-size: 100%;
-  min-block-size: 52px;
-  padding: 12px 24px;
-  border: none;
-  border-radius: 16px;
-  font-family: var(--font-zh);
-  font-size: var(--text-body);
   font-weight: 800;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  transition:
-    transform 0.2s var(--ease-out-smooth),
-    filter 0.2s ease,
-    box-shadow 0.2s ease;
+  margin-top: clamp(10px, 2dvh, 24px);
 }
 
-.portal-launch-btn--rocket {
-  background: linear-gradient(135deg, #f97316, #fb7185);
-  color: #ffffff;
-  box-shadow: 0 8px 22px rgba(249, 115, 22, 0.32);
+.portal-progress svg {
+  color: #ffda62;
 }
 
-.portal-launch-btn--solar {
-  background: linear-gradient(135deg, #ffb703, #fb923c);
-  color: #060b19;
-  box-shadow: 0 8px 22px rgba(255, 183, 3, 0.3);
+.portal-meter {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  margin-left: 5px;
 }
 
-.portal-launch-btn--galaxy {
-  background: linear-gradient(135deg, #38bdf8, #34d399);
-  color: #060b19;
-  box-shadow: 0 8px 22px rgba(56, 189, 248, 0.3);
+.portal-meter span {
+  flex: 1;
+  height: 8px;
+  border-radius: 8px;
+  background: #a4bdff38;
 }
 
-.portal-launch-btn:hover {
-  filter: brightness(1.06);
-  transform: translateY(-2px);
+.portal-meter .collected {
+  background: var(--portal-color);
 }
 
-.portal-launch-btn:active {
-  transform: scale(0.98);
+@media (hover: hover) {
+  .portal-card:hover {
+    transform: translateY(-6px);
+    border-color: var(--portal-color);
+  }
+}
+
+.portal-card:active {
+  transform: translateY(2px);
 }
 
 /* =========================================================
@@ -607,7 +425,7 @@
   gap: 16px;
   padding: 20px;
   border-radius: 22px;
-  background: rgba(13, 23, 48, 0.92);
+  background: var(--bg-panel);
   border: 1px solid var(--border-subtle);
   box-shadow: 0 12px 32px rgba(2, 6, 20, 0.42);
 }
@@ -1361,15 +1179,13 @@
    底部悬浮太空领航控制台 SpaceGuideBar
    ========================================================= */
 .space-guide-bar {
-  position: fixed;
-  left: 50%;
-  bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
+  flex: none;
+  margin: 8px auto max(12px, env(safe-area-inset-bottom, 0px));
   z-index: 35;
-  inline-size: min(1040px, calc(100vw - 24px));
+  inline-size: min(900px, calc(100% - 32px));
   border-radius: 22px;
   border: 1px solid rgba(56, 189, 248, 0.36);
-  background: rgba(11, 19, 43, 0.94);
+  background: #16244af5;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   box-shadow:
@@ -1394,15 +1210,9 @@
 }
 
 .space-guide-avatar {
-  inline-size: 42px;
-  block-size: 42px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: rgba(56, 189, 248, 0.16);
-  border: 1px solid rgba(56, 189, 248, 0.42);
-  font-size: 1.375rem;
+  display: flex;
   flex-shrink: 0;
+  margin-block: -6px;
 }
 
 .space-guide-copy {
@@ -1448,32 +1258,27 @@
   padding: 8px 18px 8px 12px;
   border: none;
   border-radius: 14px;
-  background: linear-gradient(135deg, #ffb703, #fb923c);
+  background: linear-gradient(#ffe481, #ffbe42);
   color: #060b19;
   font-family: var(--font-zh);
   font-size: var(--text-body);
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(255, 183, 3, 0.28);
+  box-shadow: inset 0 2px #fff1bc, 0 3px #b67629;
   transition:
     transform 0.18s var(--ease-out-smooth),
     filter 0.2s ease,
     box-shadow 0.2s ease;
 }
 
-.space-guide-btn-icon {
-  inline-size: 28px;
-  block-size: 28px;
-  border-radius: 50%;
-  background: #060b19;
-  border: 1.5px solid rgba(255, 255, 255, 0.26);
-  display: inline-grid;
-  place-items: center;
-  font-size: 1rem;
-  line-height: 1;
-  flex-shrink: 0;
-  box-shadow: 0 2px 6px rgba(6, 11, 25, 0.35);
+.guide-shortcut-hint {
+  font: inherit;
+  font-size: var(--text-sm);
+  border: 1px solid #91572088;
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 0 6px;
 }
 
 .space-guide-next-btn:hover:not(:disabled) {
@@ -1533,136 +1338,6 @@
 /* =========================================================
    响应式布局（保障 390px 移动端不溢出、不碰撞、不挤压）
    ========================================================= */
-@media (max-width: 1020px) {
-  .mission-portals {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 960px) {
-  .cockpit-header-inner {
-    flex-wrap: wrap;
-    padding: 10px 14px;
-    gap: 10px;
-  }
-
-  .cockpit-brand {
-    order: 1;
-    font-size: 1.125rem;
-    padding: 4px 8px 4px 4px;
-  }
-
-  .header-actions {
-    order: 2;
-    gap: 8px;
-  }
-
-  .nav-segmented {
-    order: 3;
-    inline-size: 100%;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .nav-segment-btn {
-    padding: 8px 6px;
-    font-size: var(--text-sm);
-  }
-}
-
-@media (max-width: 768px) {
-  .mission-portals {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .bilingual-audio-actions {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .space-guide-bar {
-    inline-size: calc(100vw - 16px);
-    bottom: max(8px, env(safe-area-inset-bottom, 0px));
-    border-radius: 18px;
-  }
-
-  .space-guide-bar-inner {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    padding: 10px 12px;
-  }
-
-  .space-guide-avatar {
-    inline-size: 36px;
-    block-size: 36px;
-    font-size: 1.125rem;
-  }
-
-  .space-guide-controls {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .space-guide-next-btn,
-  .space-guide-auto-btn {
-    inline-size: 100%;
-    padding: 10px 10px;
-    font-size: var(--text-sm);
-  }
-
-  .guide-shortcut-hint {
-    display: none;
-  }
-}
-
-@media (max-width: 440px) {
-  .nav-segmented {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    border-radius: 18px;
-  }
-
-  .cockpit-header-inner {
-    padding: 8px 10px;
-    gap: 8px 6px;
-  }
-
-  .cockpit-brand-emblem {
-    inline-size: 26px;
-    block-size: 26px;
-  }
-
-  .cockpit-brand {
-    font-size: 1rem;
-    gap: 6px;
-    padding: 4px 6px 4px 2px;
-  }
-
-  .header-actions {
-    gap: 6px;
-  }
-
-  .header-action-btn {
-    padding: 6px 10px;
-    gap: 4px;
-    font-size: var(--text-sm);
-  }
-
-  .header-label-full {
-    display: none;
-  }
-
-  .passport-badge-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 441px) {
-  .header-label-compact {
-    display: none;
-  }
-}
-
 @media (pointer: coarse) {
   .cockpit-brand,
   .nav-segment-btn,
@@ -1680,7 +1355,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .portal-card,
-  .portal-launch-btn,
+  .cockpit-brand,
   .nav-segment-btn,
   .header-action-btn,
   .mission-rank-pill,
@@ -1698,7 +1373,7 @@
   }
 
   .portal-card:hover,
-  .portal-launch-btn:hover,
+  .portal-card:active,
   .mission-rank-pill:hover,
   .bilingual-audio-btn:hover,
   .bilingual-audio-btn.is-speaking,
@@ -1708,5 +1383,575 @@
   .passport-badge-tile--locked-btn:hover,
   .space-guide-next-btn:hover {
     transform: none;
+  }
+}
+
+@media (max-width: 1110px) {
+  .brand-suffix, .nav-segment-btn svg {
+    display: none;
+  }
+
+  .nav-segment-btn {
+    padding-inline: 12px;
+  }
+
+  .mission-home {
+    padding-inline: 3vw;
+  }
+}
+
+@media (max-width: 920px) {
+  .cockpit-header-inner {
+    padding: 5px 12px;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .cockpit-brand {
+    padding: 0;
+    gap: 5px;
+  }
+
+  .cockpit-brand svg {
+    width: 42px;
+  }
+
+  .nav-segmented {
+    order: 3;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .nav-segment-btn {
+    font-size: var(--text-sm);
+    padding: 0;
+  }
+
+  .header-actions {
+    gap: 6px;
+  }
+
+  .header-action-btn {
+    padding: 0 9px;
+    gap: 4px;
+  }
+
+  .portal-play {
+    width: 44px;
+  }
+
+  .portal-hint {
+    font-size: var(--text-sm);
+  }
+}
+
+@media (min-width: 481px) {
+  .header-label-compact {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .mission-home {
+    padding: 14px 4vw 20px;
+    gap: 14px;
+  }
+
+  .mission-hero h1 {
+    --text-heading: clamp(1.375rem, 6.6vw, 2rem);
+  }
+
+  .mission-rank-pill {
+    font-size: var(--text-sm);
+    padding: 0;
+    gap: 6px;
+    margin-top: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .mission-rank-pill strong {
+    padding-right: 6px;
+  }
+
+  .mission-portals {
+    width: min(100%, 520px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .portal-card {
+    flex-direction: row;
+    border-radius: 22px;
+    background: linear-gradient(105deg, var(--portal-base) 55%, #131e42);
+  }
+
+  .portal-visual {
+    width: 37%;
+    height: auto;
+    position: relative;
+    mask-image: linear-gradient(90deg, black 70%, transparent);
+    border-radius: 20px 0 0 20px;
+  }
+
+  .portal-visual svg {
+    position: absolute;
+    inset: 0;
+  }
+
+  .portal-body {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: clamp(14px, 2.25dvh, 26px) 14px clamp(14px, 2.25dvh, 26px) 4px;
+  }
+
+  .portal-heading strong {
+    --text-heading: clamp(1.125rem, 5.4vw, 1.5rem);
+  }
+
+  .portal-en-name {
+    font-size: var(--text-sm);
+  }
+
+  .portal-hint, .guide-shortcut-hint {
+    display: none;
+  }
+
+  .space-guide-bar {
+    width: calc(100% - 16px);
+    margin-block: 6px max(8px, env(safe-area-inset-bottom, 0px));
+    border-radius: 18px;
+  }
+
+  .space-guide-bar-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px 10px 10px;
+  }
+
+  .space-guide-avatar svg {
+    width: 40px;
+  }
+
+  .space-guide-instruction {
+    font-size: var(--text-sm);
+  }
+
+  .space-guide-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .space-guide-next-btn,
+  .space-guide-auto-btn {
+    padding: 6px 4px;
+    font-size: var(--text-sm);
+  }
+
+  .passport-badge-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .header-label-full, .header-action-btn:not(.header-passport-btn) span {
+    display: none;
+  }
+
+  .cockpit-brand {
+    font-size: var(--text-body);
+  }
+}
+
+@media (max-width: 370px) {
+  .cockpit-brand svg, .mission-rank-pill svg:first-child {
+    display: none;
+  }
+
+  .portal-play {
+    width: 36px;
+  }
+}
+
+/* 探索与答题共用的操作区 */
+.explorer-header, .explorer-title, .explorer-stars, .explorer-links,
+.explorer-modes, .quiz-heading, .quiz-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.explorer-header, .quiz-heading {
+  justify-content: space-between;
+}
+
+.explorer-title h1 {
+  font-size: var(--text-heading);
+  line-height: 1.3;
+}
+
+.explorer-stars {
+  color: #ffe18a;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  gap: 6px;
+}
+
+.explorer-modes {
+  background: #080f2ca6;
+  padding: 4px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  gap: 4px;
+}
+
+.explorer-modes button, .explorer-links button, .quiz-panel button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  font-size: var(--text-body);
+  font-weight: 800;
+}
+
+.explorer-modes button {
+  background: transparent;
+  border-color: transparent;
+  color: #c6d4f5;
+}
+
+.explorer-modes button[aria-pressed='true'] {
+  color: white;
+  background: #2753a0;
+  border-color: #70cafa;
+}
+
+.explorer-modes button:last-child[aria-pressed='true'] {
+  background: #6439a0;
+  border-color: #c4aaff;
+}
+
+.explorer-links {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.explorer-modes button:hover, .explorer-links button:hover, .quiz-panel button:hover:enabled {
+  border-color: #98dbff;
+  filter: brightness(1.16);
+}
+
+.quiz-panel {
+  padding: 16px 20px 20px;
+  background: var(--bg-panel);
+  border-radius: var(--radius-lg);
+  border: 1px solid #9489de88;
+  display: grid;
+  gap: 12px;
+}
+
+.quiz-heading {
+  color: #ffdf83;
+}
+
+.quiz-heading button {
+  color: #bef0ff;
+  font-size: var(--text-sm);
+}
+
+.quiz-panel h2 {
+  --text-heading: clamp(1.125rem, 1.65vw, 1.5rem);
+  font-size: var(--text-heading);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.quiz-panel p {
+  margin: 0;
+}
+
+.quiz-tip, .quiz-options [lang='en'] {
+  display: block;
+  font-size: var(--text-sm);
+  color: #c3d3f1;
+}
+
+.quiz-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.quiz-options button {
+  justify-content: flex-start;
+  text-align: left;
+  background: #1b3058;
+  min-height: 74px;
+  line-height: 1.35;
+  padding: 10px;
+}
+
+.quiz-options button:only-child,
+.quiz-options button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.quiz-options button:disabled {
+  cursor: default;
+}
+
+.quiz-options svg {
+  flex-shrink: 0;
+}
+
+.quiz-options strong {
+  margin-left: auto;
+  font-size: var(--text-heading);
+}
+
+.quiz-panel .is-wrong {
+  background: #49263e;
+  color: #ffd7e0;
+  border: 1px solid #ff91aa;
+}
+
+.quiz-panel .is-correct {
+  background: #104440;
+  color: #caffeb;
+  border: 1px solid #5aeab4;
+}
+
+.quiz-feedback {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  scroll-margin-block: 8px;
+}
+
+.quiz-actions {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.quiz-actions button:first-child {
+  background: #72f0c0;
+  color: #092f34;
+}
+
+@media (max-width: 1023px) {
+  aside:has(> .quiz-panel) {
+    order: -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .explorer-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .explorer-title {
+    justify-content: space-between;
+  }
+
+  .explorer-modes button {
+    flex: 1;
+    padding-inline: 2px;
+    gap: 4px;
+    font-size: var(--text-sm);
+  }
+
+  .bilingual-audio-btn {
+    flex-direction: column;
+    padding: 6px 2px;
+  }
+
+  .bilingual-card {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .bilingual-en-word {
+    font-size: var(--text-heading);
+    overflow-wrap: anywhere;
+  }
+
+  .quiz-panel {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .quiz-options button {
+    flex-direction: column;
+    text-align: center;
+    gap: 4px;
+    padding: 8px 4px;
+    position: relative;
+  }
+
+  .quiz-options strong {
+    position: absolute;
+    right: 8px;
+    top: 6px;
+  }
+
+  .quiz-actions button, .explorer-links button {
+    padding-inline: 10px;
+    font-size: var(--text-sm);
+  }
+}
+
+@media (min-width: 761px) and (max-height: 790px) {
+  .mission-home {
+    padding-block: 10px 20px;
+    gap: 10px;
+  }
+
+  .portal-visual {
+    height: clamp(170px, min(20vw, 32dvh), 245px);
+  }
+
+  .portal-body {
+    padding-bottom: 16px;
+  }
+}
+
+@media (max-height: 735px) and (max-width: 760px) {
+  .mission-home {
+    gap: 6px;
+    padding-top: 6px;
+  }
+
+  .portal-body {
+    padding-block: 10px;
+  }
+
+  .portal-progress {
+    margin-top: 6px;
+  }
+}
+
+/* 手机横屏时让出画布高度，并保留全部导航入口。 */
+@media (max-height: 500px) and (orientation: landscape) {
+  .cockpit-brand, .space-guide-avatar, .space-guide-progress, .guide-shortcut-hint {
+    display: none;
+  }
+
+  .nav-segmented {
+    width: auto;
+    flex: 1;
+    order: 0;
+  }
+
+  .space-guide-bar-inner {
+    padding-block: 5px;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .space-guide-bar {
+    margin-block: 3px 6px;
+  }
+
+  .space-guide-instruction {
+    font-size: var(--text-sm);
+  }
+
+  .space-guide-next-btn, .space-guide-auto-btn {
+    padding-inline: 16px;
+  }
+}
+
+@media (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
+  .mission-home {
+    padding: 0 3vw 10px;
+    gap: 4px;
+  }
+
+  .mission-hero {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .mission-hero h1 {
+    --text-heading: 1.375rem;
+  }
+
+  .mission-hero h1::before, .mission-hero h1::after,
+  .portal-hint, .portal-en-name, .portal-meter {
+    display: none;
+  }
+
+  .mission-rank-pill {
+    margin: 0;
+    padding: 0;
+    font-size: var(--text-sm);
+  }
+
+  .mission-portals {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    width: min(100%, 940px);
+  }
+
+  .portal-card {
+    flex-direction: column;
+    border-radius: 18px;
+  }
+
+  .portal-visual {
+    width: 100%;
+    height: clamp(84px, calc(100dvh - 285px), 176px);
+    border-radius: 16px 16px 0 0;
+    mask-image: linear-gradient(black 78%, transparent);
+  }
+
+  .portal-visual svg {
+    position: static;
+  }
+
+  .portal-rocket {
+    transform: translate(245px, 157px) rotate(40deg) scale(.7);
+  }
+
+  .portal-body {
+    padding: 0 12px 8px;
+    margin: 0;
+  }
+
+  .portal-heading strong {
+    --text-heading: 1.125rem;
+  }
+
+  .portal-play {
+    width: 34px;
+  }
+
+  .portal-play svg {
+    width: 18px;
+  }
+
+  .portal-progress {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 559px) and (max-height: 500px) and (orientation: landscape) {
+  .space-guide-status, .header-label-full {
+    display: none;
+  }
+
+  .space-guide-controls {
+    margin-inline: auto;
   }
 }

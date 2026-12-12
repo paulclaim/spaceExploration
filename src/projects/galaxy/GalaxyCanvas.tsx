@@ -1393,7 +1393,7 @@ export function GalaxyCanvas({
       const wasMoved = drag.moved;
       drag.active = false;
       drag.pointerId = null;
-      if (!wasMoved) {
+      if (!wasMoved && e.type === 'pointerup') {
         const hitId = hitTestLandmark(e.clientX, e.clientY);
         if (hitId) {
           onSelectLandmark(hitId);
@@ -1401,6 +1401,11 @@ export function GalaxyCanvas({
       }
     }
   };
+
+  // 窄屏下实验按钮在画布下方，立即展示结果，避免错过倒计时。
+  useEffect(() => {
+    if (experimentTriggerTick) containerRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [experimentTriggerTick]);
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     const cam = cameraRef.current;
@@ -1476,12 +1481,6 @@ export function GalaxyCanvas({
           onPointerLeave={() => setHoveredId(null)}
           onWheel={handleWheel}
         />
-
-        {isQuizMode && (
-          <div className="galaxy-canvas-overlay-tip" role="status">
-            🎯 寻宝模式：可以直接在银河星图上点击奇观图标，或点右侧带图标的大按钮回答！
-          </div>
-        )}
       </div>
     </div>
   );

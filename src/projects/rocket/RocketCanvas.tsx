@@ -1528,7 +1528,7 @@ export function RocketCanvas({
       const wasMoved = drag.moved;
       drag.active = false;
       drag.pointerId = null;
-      if (!wasMoved) {
+      if (!wasMoved && e.type === 'pointerup') {
         const hitId = hitTestEquipment(e.clientX, e.clientY);
         if (hitId) {
           onSelectEquipment(hitId);
@@ -1536,6 +1536,11 @@ export function RocketCanvas({
       }
     }
   };
+
+  // 窄屏下实验按钮在画布下方，立即展示结果，避免错过倒计时。
+  useEffect(() => {
+    if (experimentTriggerTick) containerRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [experimentTriggerTick]);
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     const cam = cameraRef.current;
@@ -1583,13 +1588,15 @@ export function RocketCanvas({
   return (
     <div className="rocket-canvas-card">
       <div className="rocket-canvas-toolbar" role="toolbar" aria-label="航天全景控制台">
-        <button
-          type="button"
-          className="rocket-ignite-btn"
-          onClick={handleToolbarLaunchClick}
-        >
-          🔥 3-2-1 点火发射！
-        </button>
+        {!isQuizMode && (
+          <button
+            type="button"
+            className="rocket-ignite-btn"
+            onClick={handleToolbarLaunchClick}
+          >
+            🔥 3-2-1 点火发射！
+          </button>
+        )}
 
         <div className="rocket-toolbar-controls">
           <button
@@ -1638,12 +1645,6 @@ export function RocketCanvas({
           onPointerLeave={() => setHoveredId(null)}
           onWheel={handleWheel}
         />
-
-        {isQuizMode && (
-          <div className="rocket-canvas-overlay-tip" role="status">
-            🎯 寻宝模式：可以直接在太空任务图上点击装备图标，或点右侧带图标的大按钮回答！
-          </div>
-        )}
 
         {!isQuizMode && activeExperiment && (
           <div className="rocket-canvas-overlay-tip is-experiment" role="status">

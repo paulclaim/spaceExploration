@@ -5,6 +5,8 @@ import React, {
   useRef,
   useImperativeHandle,
 } from 'react';
+import { ExplorerHeader } from '../../components/ExplorerHeader';
+import { getQuizGuide } from '../../utils/quiz';
 import type { ExplorationTarget, GuideStepInfo, GuidedExplorerHandle, SolarBody } from '../../types/space';
 import { SOLAR_BODIES, SOLAR_QUIZZES } from './solarData';
 import { SolarCanvas } from './SolarCanvas';
@@ -56,6 +58,7 @@ export function SolarExplorer({
     nonce: number;
   } | null>(null);
 
+  const celebrateTimerRef = useRef<number | null>(null);
   const hintTimerRef = useRef<number | null>(null);
   const jumpTimerRef = useRef<number | null>(null);
   const onGuideStepChangeRef = useRef(onGuideStepChange);
@@ -68,7 +71,9 @@ export function SolarExplorer({
     SOLAR_BODIES.findIndex((b) => b.id === selectedId)
   );
   const selectedBody = SOLAR_BODIES[bodyIndex] ?? SOLAR_BODIES[3];
-  const nextBody = SOLAR_BODIES[(bodyIndex + 1) % SOLAR_BODIES.length];
+  const nextBody = SOLAR_BODIES.slice(bodyIndex + 1)
+    .concat(SOLAR_BODIES.slice(0, bodyIndex))
+    .find((body) => !touredIds.includes(body.id)) ?? selectedBody;
   const isTourFinished = touredIds.length >= SOLAR_BODIES.length;
   const currentQuiz = SOLAR_QUIZZES[quizIndex] ?? SOLAR_QUIZZES[0];
 
@@ -91,6 +96,7 @@ export function SolarExplorer({
   // 卸载时清理全部定时器和语音
   useEffect(() => {
     return () => {
+      if (celebrateTimerRef.current !== null) window.clearTimeout(celebrateTimerRef.current);
       if (hintTimerRef.current !== null) {
         window.clearTimeout(hintTimerRef.current);
       }
@@ -117,6 +123,8 @@ export function SolarExplorer({
 
       if (optionId === currentQuiz.targetId) {
         setSelectedId(optionId);
+        setTouredIds((prev) => prev.includes(optionId) ? prev : [...prev, optionId]);
+        setSubStep(0);
         setFocusNonce((n) => n + 1);
         setQuizStatus('correct');
         setQuizMessage(currentQuiz.successSpeechZh);
@@ -127,7 +135,8 @@ export function SolarExplorer({
         }));
         progressService.markQuizCompleted(currentQuiz.id);
         audioService.playSfx('quizRight');
-        window.setTimeout(() => {
+        celebrateTimerRef.current = window.setTimeout(() => {
+          celebrateTimerRef.current = null;
           audioService.playSfx('celebrate');
         }, 180);
         audioService.speakZh(currentQuiz.successSpeechZh);
@@ -176,6 +185,7 @@ export function SolarExplorer({
       handleAnswerQuiz(id);
       return;
     }
+    audioService.stopSpeech();
     selectBody(id);
     audioService.playSfx('select');
   }, [activeTab, handleAnswerQuiz, selectBody]);
@@ -228,6 +238,11 @@ export function SolarExplorer({
 
   const handleChangeTab = useCallback(
     (tab: SolarPanelTab) => {
+      audioService.stopSpeech();
+      if (celebrateTimerRef.current !== null) {
+        window.clearTimeout(celebrateTimerRef.current);
+        celebrateTimerRef.current = null;
+      }
       setActiveTab(tab);
       if (tab === 'quiz') {
         clearExperiment();
@@ -242,6 +257,7 @@ export function SolarExplorer({
     const nextIdx = (quizIndex + 1) % SOLAR_QUIZZES.length;
     setQuizIndex(nextIdx);
     setQuizStatus('idle');
+    setQuizFeedback(null);
     setQuizMessage('');
     audioService.playSfx('tap');
     audioService.speakZh(SOLAR_QUIZZES[nextIdx].questionZh);
@@ -250,6 +266,7 @@ export function SolarExplorer({
   const handleRestartQuiz = useCallback(() => {
     setQuizIndex(0);
     setQuizStatus('idle');
+    setQuizFeedback(null);
     setQuizMessage('');
     audioService.playSfx('tap');
     audioService.speakZh(SOLAR_QUIZZES[0].questionZh);
@@ -262,7 +279,7 @@ export function SolarExplorer({
   let guideInfo: GuideStepInfo;
 
   if (activeTab === 'explore') {
-    const progressText = `漫游太阳系 · ${selectedBody.term.zh} (${bodyIndex + 1}/${SOLAR_BODIES.length})`;
+    const progressText = `漫游太阳系 · ${selectedBody.term.zh} (${touredIds.length}/${SOLAR_BODIES.length})`;
     if (subStep === 0) {
       panelGuideTarget = 'speak-story';
       guideInfo = {
@@ -311,26 +328,7 @@ export function SolarExplorer({
       };
     }
   } else {
-    const progressText = `太阳系寻宝 · 第 ${quizIndex + 1}/${SOLAR_QUIZZES.length} 题`;
-    if (quizStatus === 'correct') {
-      panelGuideTarget = 'quiz-next';
-      guideInfo = {
-        stepLabelZh:
-          quizIndex < SOLAR_QUIZZES.length - 1
-            ? '答对啦！继续下一道寻宝题'
-            : '全通关啦！再玩一次寻宝',
-        progressText,
-        activeTargetId: `solar-quiz-next-${currentQuiz.id}`,
-      };
-    } else {
-      panelGuideTarget = 'quiz-speak';
-      guideInfo = {
-        stepLabelZh: '听一听寻宝题目，在星图或选项里找答案',
-        progressText,
-        activeTargetId: `solar-quiz-speak-${currentQuiz.id}`,
-        awaitingAnswer: true,
-      };
-    }
+    guideInfo = getQuizGuide(SOLAR_QUIZZES, quizIndex, quizStatus);
   }
 
   // 上报最新引导状态给 App 底部领航条
@@ -340,6 +338,8 @@ export function SolarExplorer({
     guideInfo.stepLabelZh,
     guideInfo.progressText,
     guideInfo.activeTargetId,
+    guideInfo.action,
+    guideInfo.awaitingAnswer,
   ]);
 
   // 暴露给 Space 空格键与自动连读的步进接口
@@ -436,41 +436,17 @@ export function SolarExplorer({
   );
 
   return (
-    <section className="solar-explorer" aria-labelledby="solar-view-heading">
-      <header className="solar-header">
-        <div className="solar-header-main">
-          <h1 id="solar-view-heading" tabIndex={-1} className="solar-view-title">
-            漫游太阳系
-          </h1>
-          <p className="solar-view-subtitle">
-            点击任意星球听故事学英语，已点亮 {unlockedSolarCount} / {SOLAR_BODIES.length} 枚太阳系徽章
-          </p>
-        </div>
-
-        {(onBackHome || onSwitchToGalaxy) && (
-          <div className="solar-header-actions">
-            {onBackHome && (
-              <button
-                type="button"
-                className="solar-nav-shortcut-btn"
-                onClick={onBackHome}
-              >
-                🏠 返回基地
-              </button>
-            )}
-            {onSwitchToGalaxy && (
-              <button
-                type="button"
-                className="solar-nav-shortcut-btn"
-                data-guide-active={finishGalaxyGuide ? 'true' : undefined}
-                onClick={onSwitchToGalaxy}
-              >
-                🌌 去银河系
-              </button>
-            )}
-          </div>
-        )}
-      </header>
+    <section className="solar-explorer" aria-labelledby="explorer-heading">
+      <ExplorerHeader
+        title="漫游太阳系"
+        count={unlockedSolarCount}
+        total={SOLAR_BODIES.length}
+        exploreLabel="星球实验室"
+        quizLabel="寻宝小问答"
+        quizzes={SOLAR_QUIZZES}
+        mode={activeTab}
+        onChange={handleChangeTab}
+      />
 
       <div className="solar-workspace">
         <div className="solar-stage-column">
@@ -527,14 +503,35 @@ export function SolarExplorer({
           onBilingualAction={handleBilingualAction}
           quizzes={SOLAR_QUIZZES}
           quizIndex={quizIndex}
-          completedQuizzes={progress.completedQuizzes}
           quizStatus={quizStatus}
           quizMessage={quizMessage}
+          quizSelectedOptionId={quizStatus === 'idle' ? null : quizFeedback?.targetId ?? null}
           onAnswerQuiz={handleAnswerQuiz}
           onNextQuiz={handleNextQuiz}
           onRestartQuiz={handleRestartQuiz}
         />
       </div>
+      {(onBackHome || onSwitchToGalaxy) && (
+        <div className="explorer-links">
+          {onBackHome && (
+            <button
+              type="button"
+              onClick={onBackHome}
+            >
+              🏠 返回基地
+            </button>
+          )}
+          {onSwitchToGalaxy && (
+            <button
+              type="button"
+              data-guide-active={finishGalaxyGuide ? 'true' : undefined}
+              onClick={onSwitchToGalaxy}
+            >
+              🌌 去银河系
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }

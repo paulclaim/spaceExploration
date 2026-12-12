@@ -1354,13 +1354,18 @@ export function SolarCanvas({
     d.dragging = false;
     d.pointerId = null;
 
-    if (d.moved <= 6) {
+    if (d.moved <= 6 && e.type === 'pointerup') {
       const hit = hitTestBody(e.clientX, e.clientY);
       if (hit) {
         onSelectBody(hit);
       }
     }
   };
+
+  // 窄屏下实验按钮在画布下方，立即展示结果，避免错过倒计时。
+  useEffect(() => {
+    if (activeExperiment) wrapperRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [activeExperiment]);
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     const delta = e.deltaY < 0 ? 0.18 : -0.18;
@@ -1442,12 +1447,6 @@ export function SolarCanvas({
           onPointerLeave={() => setHoveredId(null)}
           onWheel={handleWheel}
         />
-
-        {isQuizMode && (
-          <div className="solar-canvas-overlay-tip" role="status">
-            🎯 寻宝模式：可以直接在星图上点击找到的星球，或在右侧点大按钮回答！
-          </div>
-        )}
 
         {!isQuizMode && activeExperiment && (
           <div className="solar-canvas-overlay-tip is-experiment" role="status">

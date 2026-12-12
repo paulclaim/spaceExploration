@@ -1,4 +1,5 @@
 import React from 'react';
+import { QuizPanel } from '../../components/QuizPanel';
 import type { SolarBody, SpaceQuizItem } from '../../types/space';
 import { BilingualCard } from '../../components/BilingualCard';
 import { InteractiveFactsList } from '../../components/InteractiveFactsList';
@@ -12,8 +13,6 @@ export type SolarGuidePanelTarget =
   | 'speak-follow'
   | 'experiment'
   | 'jump'
-  | 'quiz-speak'
-  | 'quiz-next'
   | null;
 
 export interface PlanetThumbIconProps {
@@ -227,9 +226,9 @@ export interface SolarLabPanelProps {
   onBilingualAction?: (action: 'speak-story' | 'speak-en' | 'speak-follow') => void;
   quizzes: SpaceQuizItem[];
   quizIndex: number;
-  completedQuizzes: Record<string, boolean>;
   quizStatus: 'idle' | 'correct' | 'wrong';
   quizMessage: string;
+  quizSelectedOptionId: string | null;
   onAnswerQuiz: (optionId: string) => void;
   onNextQuiz: () => void;
   onRestartQuiz: () => void;
@@ -248,15 +247,14 @@ export function SolarLabPanel({
   onBilingualAction,
   quizzes,
   quizIndex,
-  completedQuizzes,
   quizStatus,
   quizMessage,
+  quizSelectedOptionId,
   onAnswerQuiz,
   onNextQuiz,
   onRestartQuiz,
 }: SolarLabPanelProps): React.JSX.Element {
   const currentQuiz = quizzes[quizIndex] ?? quizzes[0];
-  const completedCount = quizzes.filter((q) => Boolean(completedQuizzes[q.id])).length;
   const planetBarWidth = getJumpBarRatio(selectedBody.jumpMultiplier);
   const earthBarWidth = getJumpBarRatio(1.0);
   const jumpOffsetPx = Math.min(34, Math.max(4, Math.round(planetBarWidth * 0.34)));
@@ -270,29 +268,8 @@ export function SolarLabPanel({
 
   return (
     <aside className="solar-lab-panel" aria-label="太阳系探索实验室">
-      <div className="solar-panel-tabs" role="tablist" aria-label="太阳系学习模式切换">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'explore'}
-          className={`solar-tab-btn${activeTab === 'explore' ? ' is-active' : ''}`}
-          onClick={() => onChangeTab('explore')}
-        >
-          🪐 星球实验室
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'quiz'}
-          className={`solar-tab-btn${activeTab === 'quiz' ? ' is-active' : ''}`}
-          onClick={() => onChangeTab('quiz')}
-        >
-          🎯 寻宝小问答（{completedCount}/{quizzes.length}）
-        </button>
-      </div>
-
       {activeTab === 'explore' ? (
-        <div className="solar-explore-stack" role="tabpanel" aria-label="星球双语讲解与互动实验">
+        <div className="solar-explore-stack" aria-label="星球双语讲解与互动实验">
           <BilingualCard
             badgeId={selectedBody.id}
             project="solar"
@@ -309,6 +286,7 @@ export function SolarLabPanel({
               <h2 className="solar-section-title">🧪 动手小实验</h2>
               <button
                 type="button"
+                data-experiment
                 className="solar-experiment-btn"
                 data-guide-active={activeGuideTarget === 'experiment' ? 'true' : undefined}
                 onClick={onTriggerExperiment}
@@ -322,7 +300,7 @@ export function SolarLabPanel({
               )}
             </section>
 
-            <section className="solar-panel-section" aria-label="小宇航员跳一跳对比">
+            <section className="solar-panel-section" data-guide-view aria-label="小宇航员跳一跳对比">
               <div className="solar-jump-header">
                 <h2 className="solar-section-title">🦘 小宇航员跳一跳</h2>
                 <button
@@ -390,89 +368,24 @@ export function SolarLabPanel({
           </div>
         </div>
       ) : (
-        <div className="solar-quiz-stack" role="tabpanel" aria-label="太阳系语音寻宝问答">
-          <div className="solar-quiz-meta">
-            <span>
-              第 {quizIndex + 1} 题 / 共 {quizzes.length} 题
-            </span>
-            <span>已点亮 {completedCount} 颗寻宝星</span>
-          </div>
-
-          <h2 className="solar-quiz-question">{currentQuiz.questionZh}</h2>
-
-          <div className="solar-quiz-voice-row">
-            <button
-              type="button"
-              className="solar-quiz-speak-btn"
-              data-guide-active={activeGuideTarget === 'quiz-speak' ? 'true' : undefined}
-              onClick={() => audioService.speakZh(currentQuiz.questionZh)}
-            >
-              🔊 听题目语音
-            </button>
-            <span className="solar-quiz-tip">
-              在左侧星图点星球，或按下方按钮答题：
-            </span>
-          </div>
-
-          <div className="solar-quiz-options">
-            {currentQuiz.options.map((optId) => {
-              const body = bodies.find((b) => b.id === optId);
-              if (!body) return null;
-              const isSolvedTarget =
-                quizStatus === 'correct' && optId === currentQuiz.targetId;
-              return (
-                <button
-                  key={optId}
-                  type="button"
-                  className={`solar-quiz-option-btn${isSolvedTarget ? ' is-correct' : ''}`}
-                  disabled={quizStatus === 'correct'}
-                  onClick={() => onAnswerQuiz(optId)}
-                >
-                  <PlanetThumbIcon body={body} size={32} />
-                  <span className="solar-quiz-option-text">
-                    <span className="solar-quiz-option-zh">{body.term.zh}</span>
-                    <span className="solar-quiz-option-en">{body.term.en}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {quizMessage && (
-            <p
-              className={`solar-quiz-feedback${
-                quizStatus === 'correct' ? ' is-success' : ' is-retry'
-              }`}
-              role="status"
-            >
-              {quizMessage}
-            </p>
+        <QuizPanel
+          key={currentQuiz.id}
+          quiz={currentQuiz}
+          index={quizIndex}
+          total={quizzes.length}
+          choices={bodies}
+          renderIcon={(item) => (
+            <PlanetThumbIcon body={item} size={38} />
           )}
-
-          {quizStatus === 'correct' && (
-            <div className="solar-quiz-next-row">
-              {quizIndex < quizzes.length - 1 ? (
-                <button
-                  type="button"
-                  className="solar-quiz-next-btn"
-                  data-guide-active={activeGuideTarget === 'quiz-next' ? 'true' : undefined}
-                  onClick={onNextQuiz}
-                >
-                  🎉 太棒了！下一题 ➜
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="solar-quiz-next-btn"
-                  data-guide-active={activeGuideTarget === 'quiz-next' ? 'true' : undefined}
-                  onClick={onRestartQuiz}
-                >
-                  🏆 全通关啦！再玩一次
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+          status={quizStatus}
+          selectedId={quizSelectedOptionId}
+          message={quizMessage}
+          onSpeak={() => audioService.speakZh(currentQuiz.questionZh)}
+          onAnswer={onAnswerQuiz}
+          onNext={onNextQuiz}
+          onRestart={onRestartQuiz}
+          onExplore={() => onChangeTab('explore')}
+        />
       )}
     </aside>
   );

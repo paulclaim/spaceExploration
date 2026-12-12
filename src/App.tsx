@@ -9,6 +9,7 @@ import type {
 } from './types/space';
 import { audioService, useAudioState } from './services/audioService';
 import { useExplorerProgress } from './services/progressService';
+import { BrandPlanet, SpaceIcon } from './components/SpaceIcon';
 import { MissionHome } from './components/MissionHome';
 import { SpacePassportDialog } from './components/SpacePassportDialog';
 import { SpaceGuideBar } from './components/SpaceGuideBar';
@@ -58,9 +59,10 @@ const PAGE_TITLES: Record<ProjectId, string> = {
 };
 
 const INITIAL_GUIDE_INFO: GuideStepInfo = {
-  progressText: '探索基地 · 准备起航',
-  stepLabelZh: '先听启航广播，认识今天的三场太空大冒险',
+  progressText: '太空领航员',
+  stepLabelZh: '选一站出发，或跟我一起探索吧！',
   activeTargetId: 'home-welcome',
+  action: 'welcome',
 };
 
 type DocumentWithTransition = Document & {
@@ -80,8 +82,7 @@ export function App(): React.JSX.Element {
   const [stepEpoch, setStepEpoch] = useState(0);
 
   const mainRef = useRef<HTMLElement | null>(null);
-  const headerRef = useRef<HTMLElement | null>(null);
-  const guideBarRef = useRef<HTMLElement | null>(null);
+  const guideActionRef = useRef<Element | null>(null);
   const activeGuideRef = useRef<GuidedExplorerHandle | null>(null);
   const stepStartedAtRef = useRef<number>(Date.now());
   const minStayMsRef = useRef<number>(2800);
@@ -119,11 +120,6 @@ export function App(): React.JSX.Element {
       preserveAutoPlay?: boolean;
       target?: ExplorationTarget;
     }): void => {
-      if (nextProject === activeProject) {
-        if (options?.target) setPassportTarget(options.target);
-        return;
-      }
-
       setWaitingForRocketSpeech(false);
       if (!options?.preserveAutoPlay) {
         setAutoPlay(false);
@@ -133,7 +129,14 @@ export function App(): React.JSX.Element {
       audioService.playSfx('tap');
       stepStartedAtRef.current = Date.now();
       minStayMsRef.current = 1200;
-      setStepEpoch((n) => n + 1);
+      setStepEpoch(0);
+      guideActionRef.current = null;
+      if (nextProject === activeProject) {
+        if (options?.target) setPassportTarget(options.target);
+        mainRef.current?.scrollTo({ top: 0, behavior: 'instant' });
+        focusViewHeading();
+        return;
+      }
 
       const prefersReducedMotion =
         typeof window !== 'undefined' &&
@@ -141,19 +144,19 @@ export function App(): React.JSX.Element {
 
       const doc = document as DocumentWithTransition;
       const showProject = (): void => {
-        window.scrollTo({ top: 0, behavior: 'instant' });
+        mainRef.current?.scrollTo({ top: 0, behavior: 'instant' });
         setPassportTarget(options?.target ?? null);
         setActiveProject(nextProject);
       };
 
       if (typeof doc.startViewTransition === 'function' && !prefersReducedMotion) {
-        const transition = doc.startViewTransition(() => {
-          flushSync(showProject);
-        });
-
-        transition.finished
-        .then(focusViewHeading, focusViewHeading);
-        return;
+        try {
+          const transition = doc.startViewTransition(() => flushSync(showProject));
+          transition.finished.then(focusViewHeading, focusViewHeading);
+          return;
+        } catch {
+          // 部分内嵌浏览器只暴露接口，切换失败时直接显示新舱。
+        }
       }
 
       showProject();
@@ -170,6 +173,7 @@ export function App(): React.JSX.Element {
     minStayMsRef.current = 2800;
     setStepEpoch((n) => n + 1);
 
+    guideActionRef.current = mainRef.current?.querySelector('[data-guide-active="true"]') ?? null;
     const status = handle.triggerGuidedStep();
     if (status === 'finished') {
       if (activeProject === 'rocket') {
@@ -199,44 +203,22 @@ export function App(): React.JSX.Element {
     navigateTo('solar', { preserveAutoPlay: true });
   }, [audioState.speaking, audioState.source, navigateTo, waitingForRocketSpeech]);
 
-  // 固定栏在窄屏会换行，按实际高度给引导目标和页面底部留出空间。
+  // 仅主动领航时跟随高亮。自由浏览、切舱和关闭护照都保留当前视野。
   useEffect(() => {
-    const header = headerRef.current;
-    const guideBar = guideBarRef.current;
-    if (!header || !guideBar) return;
-
-    const root = document.documentElement;
-    let rafId: number;
-    const revealGuideTarget = (): void => {
-      const top = Math.ceil(header.getBoundingClientRect().bottom) + 8;
-      const bottom = Math.ceil(window.innerHeight - guideBar.getBoundingClientRect().top) + 8;
-      root.style.setProperty('--guide-scroll-top', `${top}px`);
-      root.style.setProperty('--guide-scroll-bottom', `${bottom}px`);
-
-      if (!passportOpen) {
-        const target = mainRef.current?.querySelector('[data-guide-active="true"]');
-        target?.scrollIntoView({
-          block: 'nearest',
-          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-        });
-      }
-    };
-    const scheduleReveal = (): void => {
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(revealGuideTarget);
-    };
-
-    rafId = requestAnimationFrame(revealGuideTarget);
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scheduleReveal);
-    observer?.observe(header);
-    observer?.observe(guideBar);
-    window.addEventListener('resize', scheduleReveal);
-    return () => {
-      cancelAnimationFrame(rafId);
-      observer?.disconnect();
-      window.removeEventListener('resize', scheduleReveal);
-    };
-  }, [guideInfo.activeTargetId, activeProject, passportOpen]);
+    const action = guideActionRef.current;
+    if (!stepEpoch || passportOpen) return;
+    // 实验由画布负责展示，答题由问答区定位，避免多个滚动请求争抢视野。
+    if (action?.closest('.quiz-panel, [data-experiment]')) return;
+    const frame = requestAnimationFrame(() => {
+      const target = action?.closest('[data-guide-view]') ??
+        mainRef.current?.querySelector('[data-guide-active="true"]');
+      target?.scrollIntoView({
+        block: 'nearest',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [stepEpoch]);
 
   // 全局 Space 空格键步进领航
   useEffect(() => {
@@ -262,6 +244,10 @@ export function App(): React.JSX.Element {
 
   // 等语音结束再推进，问答模式留在当前题等待作答。
   useEffect(() => {
+    if (autoPlay && guideInfo.action === 'restart') {
+      setAutoPlay(false);
+      return;
+    }
     if (!autoPlay || passportOpen || waitingForRocketSpeech || audioState.speaking || guideInfo.awaitingAnswer) return;
 
     const elapsed = Date.now() - stepStartedAtRef.current;
@@ -279,6 +265,7 @@ export function App(): React.JSX.Element {
     waitingForRocketSpeech,
     audioState.speaking,
     guideInfo.awaitingAnswer,
+    guideInfo.action,
     executeGuidedStep,
   ]);
 
@@ -313,7 +300,10 @@ export function App(): React.JSX.Element {
   const handleToggleMuted = (): void => {
     const nextMuted = !audioState.muted;
     audioService.toggleMuted();
-    if (!nextMuted) {
+    if (nextMuted) {
+      setAutoPlay(false);
+      setWaitingForRocketSpeech(false);
+    } else {
       audioService.playSfx('tap');
     }
   };
@@ -342,7 +332,7 @@ export function App(): React.JSX.Element {
 
   return (
     <div className="cockpit-shell">
-      <header ref={headerRef} className="cockpit-header">
+      <header className="cockpit-header">
         <div className="cockpit-header-inner">
           <button
             type="button"
@@ -350,21 +340,8 @@ export function App(): React.JSX.Element {
             onClick={() => navigateTo('home')}
             aria-label="返回小小宇航员太空舱首页"
           >
-            <span className="cockpit-brand-emblem" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="6" fill="currentColor" />
-                <ellipse
-                  cx="12"
-                  cy="12"
-                  rx="11"
-                  ry="4.2"
-                  transform="rotate(-24 12 12)"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
-              </svg>
-            </span>
-            <span>小小宇航员太空舱</span>
+            <BrandPlanet />
+            <span>小小宇航员<span className="brand-suffix">太空舱</span></span>
           </button>
 
           <nav className="nav-segmented" aria-label="太空探索导航">
@@ -378,6 +355,7 @@ export function App(): React.JSX.Element {
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => navigateTo(item.id)}
                 >
+                  <SpaceIcon name={item.id} size={20} />
                   {item.label}
                 </button>
               );
@@ -392,7 +370,7 @@ export function App(): React.JSX.Element {
               aria-pressed={audioState.muted}
               aria-label={audioState.muted ? '声音已关闭，点击开启语音和音效' : '声音已开启，点击静音'}
             >
-              <span aria-hidden="true">{audioState.muted ? '🔇' : '🔊'}</span>
+              <SpaceIcon name={audioState.muted ? 'muted' : 'sound'} />
               <span className="header-label-full">{audioState.muted ? '已静音' : '语音开'}</span>
               <span className="header-label-compact">{audioState.muted ? '静音' : '语音'}</span>
             </button>
@@ -403,7 +381,7 @@ export function App(): React.JSX.Element {
               onClick={handleOpenPassport}
               aria-label={`打开太空护照，当前已收集 ${totalUnlockedCount} 枚徽章，共 ${totalBadges} 枚`}
             >
-              <span aria-hidden="true">🏅</span>
+              <SpaceIcon name="medal" size={25} />
               <span className="header-label-full">
                 太空徽章{' '}
                 <span className="tabular-count">
@@ -466,7 +444,7 @@ export function App(): React.JSX.Element {
       </main>
 
       <SpaceGuideBar
-        ref={guideBarRef}
+        action={guideInfo.action}
         progressText={guideInfo.progressText}
         stepLabelZh={waitingForRocketSpeech ? '正在播放火箭舱结束播报' : guideInfo.stepLabelZh}
         autoPlay={autoPlay}

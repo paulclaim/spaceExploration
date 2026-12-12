@@ -6,6 +6,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { ExplorerHeader } from '../../components/ExplorerHeader';
+import { getQuizGuide } from '../../utils/quiz';
 import { audioService, type SoundEffectType } from '../../services/audioService';
 import {
   progressService,
@@ -20,7 +22,6 @@ import type {
   SpaceQuizItem,
 } from '../../types/space';
 import { RocketCanvas } from './RocketCanvas';
-import { RocketEquipIcon } from './RocketEquipIcon';
 import {
   RocketLabPanel,
   type RocketPanelGuideTarget,
@@ -257,12 +258,15 @@ export function RocketExplorer({
     (equipmentId: string) => {
       const target = ROCKET_EQUIPMENTS.find((item) => item.id === equipmentId);
       if (!target) return;
+      audioService.stopSpeech();
+      clearExperimentTimers();
+      setActiveExperiment(null);
       setSelectedEquipmentId(target.id);
       unlockEquipmentBadge(target);
       setGuidePhase('equipments');
       audioService.playSfx('select');
     },
-    [unlockEquipmentBadge]
+    [unlockEquipmentBadge, clearExperimentTimers]
   );
 
   const handleRunExperiment = useCallback(
@@ -357,13 +361,13 @@ export function RocketExplorer({
 
   const handleCanvasEquipmentClick = useCallback(
     (equipmentId: string) => {
-      if (panelMode === 'quiz' && quizStatus !== 'correct') {
+      if (panelMode === 'quiz') {
         handleSubmitQuizAnswer(equipmentId);
         return;
       }
       handleSelectEquipment(equipmentId);
     },
-    [handleSelectEquipment, handleSubmitQuizAnswer, panelMode, quizStatus]
+    [handleSelectEquipment, handleSubmitQuizAnswer, panelMode]
   );
 
   const handleSelectStageStep = useCallback(
@@ -415,6 +419,12 @@ export function RocketExplorer({
 
   const handleChangePanelMode = useCallback(
     (mode: 'explore' | 'quiz') => {
+      audioService.stopSpeech();
+      if (quizCelebrateTimerRef.current !== null) {
+        window.clearTimeout(quizCelebrateTimerRef.current);
+        quizCelebrateTimerRef.current = null;
+      }
+      setQuizFeedback(null);
       setPanelMode(mode);
       audioService.playSfx('tap');
       if (mode === 'quiz') {
@@ -440,6 +450,7 @@ export function RocketExplorer({
     setQuizStatus('idle');
     setQuizMessage('');
     setQuizSelectedOptionId(null);
+    setQuizFeedback(null);
     audioService.playSfx('tap');
     const nextQuiz = ROCKET_QUIZZES[nextIdx];
     if (nextQuiz) {
@@ -452,6 +463,7 @@ export function RocketExplorer({
     setQuizStatus('idle');
     setQuizMessage('');
     setQuizSelectedOptionId(null);
+    setQuizFeedback(null);
     audioService.playSfx('tap');
     const firstQuiz = ROCKET_QUIZZES[0];
     if (firstQuiz) {
@@ -466,40 +478,10 @@ export function RocketExplorer({
     panelGuideTarget: RocketPanelGuideTarget;
   }>(() => {
     if (panelMode === 'quiz') {
-      const currentQuiz = ROCKET_QUIZZES[currentQuizIndex] ?? ROCKET_QUIZZES[0];
-      const progressText = `航天寻宝 · 第 ${currentQuizIndex + 1}/${ROCKET_QUIZZES.length} 题`;
-      if (quizStatus === 'correct') {
-        const isLastQuiz = currentQuizIndex >= ROCKET_QUIZZES.length - 1;
-        if (isLastQuiz) {
-          return {
-            info: {
-              progressText,
-              stepLabelZh: '寻宝全通关啦！点击「再玩一轮」重新挑战',
-              activeTargetId: 'rocket-quiz-restart',
-            },
-            stageGuideId: null,
-            panelGuideTarget: { kind: 'quiz-restart' },
-          };
-        }
-        return {
-          info: {
-            progressText,
-            stepLabelZh: '答对啦！点击「太棒了！下一题」继续寻宝',
-            activeTargetId: 'rocket-quiz-next',
-          },
-          stageGuideId: null,
-          panelGuideTarget: { kind: 'quiz-next' },
-        };
-      }
       return {
-        info: {
-          progressText,
-          stepLabelZh: `先听题目「${currentQuiz.questionZh.slice(0, 12)}…」，再找出装备`,
-          activeTargetId: `rocket-quiz-speak-${currentQuiz.id}`,
-          awaitingAnswer: true,
-        },
+        info: getQuizGuide(ROCKET_QUIZZES, currentQuizIndex, quizStatus),
         stageGuideId: null,
-        panelGuideTarget: { kind: 'quiz-speak' },
+        panelGuideTarget: null,
       };
     }
 
@@ -649,6 +631,8 @@ export function RocketExplorer({
     }
 
     if (nextEquipment) {
+      clearExperimentTimers();
+      setActiveExperiment(null);
       setSelectedEquipmentId(nextEquipment.id);
       unlockEquipmentBadge(nextEquipment);
       audioService.playSfx('select');
@@ -665,6 +649,7 @@ export function RocketExplorer({
     );
     return 'finished';
   }, [
+    clearExperimentTimers,
     currentQuizIndex,
     guidePhase,
     handleNextQuiz,
@@ -693,40 +678,17 @@ export function RocketExplorer({
   const unlockedCount = Object.keys(unlockedBadgeIds).length;
 
   return (
-    <section className="rocket-explorer" aria-labelledby="rocket-view-heading">
-      <header className="rocket-subbar">
-        <div className="rocket-title-block">
-          <h1 id="rocket-view-heading" tabIndex={-1} className="rocket-hero-title">
-            火箭与航天探索
-          </h1>
-          <p className="rocket-hero-subtitle">
-            从发射塔点火到降落伞回家，收集 {unlockedCount}/{ROCKET_EQUIPMENTS.length} 枚航天装备徽章
-          </p>
-        </div>
-
-        {(onSwitchToSolar || onBackHome) && (
-          <div className="rocket-quick-links">
-            {onSwitchToSolar && (
-              <button
-                type="button"
-                className="rocket-link-btn"
-                onClick={onSwitchToSolar}
-              >
-                ☀️ 去太阳系看看
-              </button>
-            )}
-            {onBackHome && (
-              <button
-                type="button"
-                className="rocket-link-btn"
-                onClick={onBackHome}
-              >
-                🏠 回探索基地
-              </button>
-            )}
-          </div>
-        )}
-      </header>
+    <section className="rocket-explorer" aria-labelledby="explorer-heading">
+      <ExplorerHeader
+        title="发射大火箭"
+        count={unlockedCount}
+        total={ROCKET_EQUIPMENTS.length}
+        exploreLabel="航天实验室"
+        quizLabel="装备寻宝"
+        quizzes={ROCKET_QUIZZES}
+        mode={panelMode}
+        onChange={handleChangePanelMode}
+      />
 
       <div className="rocket-workspace">
         <div className="rocket-stage-column">
@@ -745,13 +707,15 @@ export function RocketExplorer({
             isQuizMode={panelMode === 'quiz'}
           />
 
-          <RocketStageBar
-            steps={ROCKET_STAGE_STEPS}
-            activeStepId={activeStageStep.id}
-            activeGuideStageId={currentGuide.stageGuideId}
-            onSelectStep={handleSelectStageStep}
-            onSpeakAnalogy={handleSpeakAnalogy}
-          />
+          {panelMode === 'explore' && (
+            <RocketStageBar
+              steps={ROCKET_STAGE_STEPS}
+              activeStepId={activeStageStep.id}
+              activeGuideStageId={currentGuide.stageGuideId}
+              onSelectStep={handleSelectStageStep}
+              onSpeakAnalogy={handleSpeakAnalogy}
+            />
+          )}
         </div>
 
         <RocketLabPanel
@@ -770,13 +734,32 @@ export function RocketExplorer({
           quizStatus={quizStatus}
           quizMessage={quizMessage}
           quizSelectedOptionId={quizSelectedOptionId}
-          completedQuizIds={progress.completedQuizzes}
           onSpeakQuiz={handleSpeakQuiz}
           onSubmitQuizAnswer={handleSubmitQuizAnswer}
           onNextQuiz={handleNextQuiz}
           onRestartQuizzes={handleRestartQuizzes}
         />
       </div>
+      {(onSwitchToSolar || onBackHome) && (
+        <div className="explorer-links">
+          {onSwitchToSolar && (
+            <button
+              type="button"
+              onClick={onSwitchToSolar}
+            >
+              ☀️ 去太阳系看看
+            </button>
+          )}
+          {onBackHome && (
+            <button
+              type="button"
+              onClick={onBackHome}
+            >
+              🏠 回探索基地
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }
